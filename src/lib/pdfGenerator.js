@@ -1,4 +1,5 @@
 import { getParts } from "@/lib/showParts";
+import { applyWatermarkToAllPages } from "@/lib/pdfWatermark";
 
 let cachedFontBase64 = null;       // 変数TTF（400・フルカバレッジ・髙対応）
 let cachedMediumFontBase64 = null; // fontsource 500 woff（Medium）
@@ -1231,6 +1232,8 @@ export async function generatePositionPDF(data, filename, { preview = false } = 
     }
   }
 
+  await applyWatermarkToAllPages(doc);
+
   const fname = `${buildPdfFilename(data.event?.name, filename || '配置表', data.event?.date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
   doc.save(fname);
@@ -1384,6 +1387,7 @@ export async function generateMapPDF(data, filename, { preview = false } = {}) {
     doc.setFontSize(10);
     doc.setTextColor(120, 120, 120);
     doc.text('会場マップが未登録です', pageW / 2, topY + availH / 2, { align: 'center' });
+    await applyWatermarkToAllPages(doc);
     const fname = `${buildPdfFilename(event.name, filename || '配置表マップ', event.date)}.pdf`;
     if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
     doc.save(fname);
@@ -1421,6 +1425,8 @@ export async function generateMapPDF(data, filename, { preview = false } = {}) {
     doc.setLineWidth(0.3);
     doc.circle(cx, cy, 1.3, 'S');
   });
+
+  await applyWatermarkToAllPages(doc);
 
   const fname = `${buildPdfFilename(event.name, filename || '配置表マップ', event.date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };

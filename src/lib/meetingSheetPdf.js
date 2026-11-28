@@ -1,6 +1,7 @@
 import { loadJapaneseFont, buildPdfFilename } from "@/lib/pdfGenerator";
 import { TIME_FIELDS, TIME_NOTE_FIELD, resolveSections } from "@/lib/meetingSheetSections";
 import { drawRichText, estimateRichTextHeight } from "@/lib/richTextPdf";
+import { applyWatermarkToAllPages } from "@/lib/pdfWatermark";
 
 // A4縦・ミーティング用紙PDF出力
 // 配置表PDFの帳票デザインを踏襲しつつ、ベタ塗を廃して印刷インクを抑えたISCT準拠レイアウト。
@@ -240,6 +241,8 @@ export async function generateMeetingSheetPDF(sheet, { preview = false } = {}) {
     if (useLeft) leftY += blockH + 2;
     else rightY += blockH + 2;
   });
+
+  await applyWatermarkToAllPages(doc);
 
   const fname = `${buildPdfFilename(sheet.event_name, "ミーティング用紙", sheet.event_date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
