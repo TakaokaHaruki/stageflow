@@ -939,12 +939,12 @@ function drawCheckListSheet(doc, staff, event) {
   const fixedW = cols.slice(0, -1).reduce((s, c) => s + c.w, 0);
   cols[cols.length - 1].w = tableW - fixedW;
 
-  // グループごとのヘッダー色
+  // グループごとのヘッダー色（ISCTパレット準拠）
   const GROUP_COLORS = {
-    0: { bg: [71, 85, 105],   border: [51, 65, 85]  }, // No/名前/備考 = スレート
-    1: { bg: [194, 95, 28],   border: [154, 70, 18]  }, // パス = オレンジ
-    2: { bg: [37, 99, 235],   border: [29, 78, 216]  }, // ライト = ブルー
-    3: { bg: [22, 163, 74],   border: [21, 128, 61]  }, // 弁当 = グリーン
+    0: { bg: ISCT.primary,        border: ISCT.primary,        text: ISCT.primaryText    }, // No/名前/備考 = ブランドプライマリ
+    1: { bg: ISCT.secondary,      border: ISCT.secondary,      text: ISCT.primaryText    }, // パス = セカンダリ
+    2: { bg: ISCT.tertiary,        border: ISCT.tertiary,       text: ISCT.monoPrimary    }, // ライト = ターシャリ
+    3: { bg: ISCT.monoQuaternary,  border: ISCT.monoTertiary,   text: ISCT.monoPrimary    }, // 弁当 = モノクアターナリ
   };
 
   function drawHeader(y) {
@@ -960,16 +960,17 @@ function drawCheckListSheet(doc, staff, event) {
       cx += col.w;
     });
     // 外枠
-    doc.setDrawColor(30, 41, 59);
+    doc.setDrawColor(...ISCT.monoTertiary);
     doc.setLineWidth(0.35);
     doc.rect(x, y, tableW, headerH, 'S');
 
-    // ヘッダーテキスト
+    // ヘッダーテキスト（グループごとの文字色）
     doc.setFontSize(7);
     doc.setFont('NotoSansJP', 'normal');
-    doc.setTextColor(255, 255, 255);
     let tx = x;
     cols.forEach(col => {
+      const c = GROUP_COLORS[col.group];
+      doc.setTextColor(c.text[0], c.text[1], c.text[2]);
       const lines = col.label.split('\n');
       if (lines.length > 1) {
         doc.text(lines[0], tx + col.w / 2, y + 4.8, { align: 'center' });
@@ -982,35 +983,48 @@ function drawCheckListSheet(doc, staff, event) {
     return y + headerH;
   }
 
+  // 共通ヘッダー（配置表PDF・客席配置図PDFと同デザイン・ISCT準拠）
   function drawTitleRow(y) {
-    doc.setFontSize(12);
-    doc.setFont('NotoSansJP', 'normal');
-    doc.setTextColor(0, 0, 0);
-    doc.text(event?.name || '', margin, y + 5);
-    doc.setFontSize(9);
-    doc.setTextColor(100, 116, 139);
-    doc.text('貸出・返却 管理チェック表', margin, y + 10.5);
+    const headerW = pageW - 2 * margin;
 
+    // 公演名（大）
+    doc.setFontSize(13);
+    doc.setFont('NotoSansJP', 'normal');
+    doc.setTextColor(...ISCT.monoPrimary);
+    doc.text(event?.name || '', margin, y + 4.5);
+
+    // ヘッダー右側：文書種類「貸出管理表」
+    doc.setFontSize(11);
+    doc.setTextColor(...ISCT.primary);
+    doc.text('貸出管理表', pageW - margin, y + 4.5, { align: 'right' });
+
+    // 日時・会場
+    doc.setFontSize(8);
+    doc.setTextColor(...ISCT.monoSecondary);
     let dateStr = '';
     if (event?.date) {
       const d = new Date(event.date);
-      dateStr = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+      dateStr = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
     }
     const subText = [dateStr, event?.venue].filter(Boolean).join('　');
-    if (subText) {
-      doc.setFontSize(8);
-      doc.setTextColor(100, 116, 139);
-      doc.text(subText, pageW - margin, y + 5, { align: 'right' });
-    }
+    if (subText) doc.text(subText, margin, y + 8.5);
+
+    // 上部アクセント罫線
+    doc.setDrawColor(...ISCT.primary);
+    doc.setLineWidth(0.5);
+    doc.line(margin, y + 10, margin + headerW, y + 10);
+
+    // 空欄筆記前提の注記
     doc.setFontSize(7);
-    doc.setTextColor(148, 163, 184);
-    doc.text('※番号欄・備考欄は空欄です。直接筆記して使用してください。', pageW - margin, y + 10.5, { align: 'right' });
-    return y + titleH;
+    doc.setTextColor(...ISCT.monoSecondary);
+    doc.text('※番号欄・備考欄は空欄です。直接筆記して使用してください。', pageW - margin, y + 13, { align: 'right' });
+
+    return y + 15;
   }
 
   // チェックボックス（空欄四角）をセル中央に描画
   function drawCheckbox(cx, cy) {
-    doc.setDrawColor(80, 80, 80);
+    doc.setDrawColor(...ISCT.monoSecondary);
     doc.setLineWidth(0.25);
     doc.rect(cx - checkboxSize / 2, cy - checkboxSize / 2, checkboxSize, checkboxSize, 'S');
   }
@@ -1036,12 +1050,12 @@ function drawCheckListSheet(doc, staff, event) {
 
     // 交互縞
     if (idx % 2 === 1) {
-      doc.setFillColor(248, 250, 252);
+      doc.setFillColor(...ISCT.monoQuinary);
       doc.rect(x, y, tableW, rowH, 'F');
     }
 
     // 行枠線
-    doc.setDrawColor(203, 213, 225);
+    doc.setDrawColor(...ISCT.monoTertiary);
     doc.setLineWidth(0.2);
     doc.rect(x, y, tableW, rowH, 'S');
 
@@ -1054,10 +1068,10 @@ function drawCheckListSheet(doc, staff, event) {
         const nextCol = cols[i + 1];
         if (nextCol && nextCol.group !== col.group) {
           doc.setLineWidth(0.4);
-          doc.setDrawColor(100, 116, 139);
+          doc.setDrawColor(...ISCT.monoSecondary);
         } else {
           doc.setLineWidth(0.2);
-          doc.setDrawColor(203, 213, 225);
+          doc.setDrawColor(...ISCT.monoTertiary);
         }
         doc.line(cx, y, cx, y + rowH);
       }
@@ -1066,12 +1080,12 @@ function drawCheckListSheet(doc, staff, event) {
     let cellX = x;
 
     // No
-    doc.setTextColor(100, 116, 139);
+    doc.setTextColor(...ISCT.monoSecondary);
     doc.text(String(idx + 1), cellX + cols[0].w / 2, y + rowH * 0.62, { align: 'center' });
     cellX += cols[0].w;
 
     // スタッフ名
-    doc.setTextColor(15, 23, 42);
+    doc.setTextColor(...ISCT.monoPrimary);
     let name = s.name || '';
     const nameMaxW = cols[1].w - 2;
     while (name.length > 1 && doc.getTextWidth(name) > nameMaxW) name = name.slice(0, -1);
@@ -1080,7 +1094,7 @@ function drawCheckListSheet(doc, staff, event) {
     // フリガナ（スタッフ名の下に小さく印字）
     if (s.furigana) {
       doc.setFontSize(5);
-      doc.setTextColor(100, 116, 139);
+      doc.setTextColor(...ISCT.monoSecondary);
       let furi = s.furigana;
       while (furi.length > 1 && doc.getTextWidth(furi) > nameMaxW) furi = furi.slice(0, -1);
       if (furi !== s.furigana && furi.length > 0) furi = furi.slice(0, -1) + '…';
