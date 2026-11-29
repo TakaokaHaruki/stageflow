@@ -305,8 +305,8 @@ function calcCardHeight(pos, staffMap) {
   const slot = normalizeSlot(pos.time_slot);
   const rowH = (sd) => STAFF_LINE_H + (sd?.furigana ? FURIGANA_LINE_H : 0) + (getStaffNote(sd, slot) ? NOTE_LINE_H : 0);
 
-  // 5名以上は2列表示: 行高さは各段の最大値で集計
-  if (!splitBySide && staffCount > 4) {
+  // 4名以上は2列表示: 行高さは各段の最大値で集計
+  if (!splitBySide && staffCount >= 4) {
     let h = 0;
     for (let i = 0; i < staffCount; i += 2) {
       const hA = staffMap ? rowH(staffMap.get(staffNamesList[i])) : STAFF_LINE_H;
@@ -629,8 +629,8 @@ function drawPositionRow(doc, pos, x, y, w, staffMap, slot, slotColor) {
       if (drawnH > 0) ky += drawnH;
       else break;
     }
-  } else if (staffNames.length > 4) {
-    // 5名以上は2列表示
+  } else if (staffNames.length >= 4) {
+    // 4名以上は2列表示
     const halfW = w / 2;
     let rowY = staffY;
     for (let i = 0; i < staffNames.length; i += 2) {
@@ -915,16 +915,16 @@ function drawCheckListSheet(doc, staff, event) {
   const tableW = pageW - 2 * margin;
   const checkboxSize = 5;
 
-  // 列定義（group: パス/ペン/弁当の視覚グループ）
+  // 列定義（group: パス/ライト/弁当の視覚グループ）
   const cols = [
     { key: 'no',         label: 'No',        w: 7,  group: 0 },
     { key: 'name',       label: 'スタッフ名',  w: 33, group: 0 },
     { key: 'passNo',     label: 'パス\nNo',    w: 20, group: 1 },
     { key: 'passLoan',   label: 'パス\n貸出',  w: 11, group: 1, type: 'check' },
     { key: 'passReturn', label: 'パス\n返却',  w: 11, group: 1, type: 'check' },
-    { key: 'penNo',      label: 'ペン\nNo',    w: 20, group: 2 },
-    { key: 'penLoan',    label: 'ペン\n貸出',  w: 11, group: 2, type: 'check' },
-    { key: 'penReturn',  label: 'ペン\n返却',  w: 11, group: 2, type: 'check' },
+    { key: 'penNo',      label: 'ライト\nNo',  w: 20, group: 2 },
+    { key: 'penLoan',    label: 'ライト\n貸出', w: 12, group: 2, type: 'check' },
+    { key: 'penReturn',  label: 'ライト\n返却', w: 12, group: 2, type: 'check' },
     { key: 'bentoDay',   label: '昼\n弁当',    w: 11, group: 3, type: 'check' },
     { key: 'bentoNight', label: '夜\n弁当',    w: 11, group: 3, type: 'check' },
     { key: 'note',       label: '備考',       w: 0,  group: 0 },
@@ -936,7 +936,7 @@ function drawCheckListSheet(doc, staff, event) {
   const GROUP_COLORS = {
     0: { bg: [71, 85, 105],   border: [51, 65, 85]  }, // No/名前/備考 = スレート
     1: { bg: [194, 95, 28],   border: [154, 70, 18]  }, // パス = オレンジ
-    2: { bg: [37, 99, 235],   border: [29, 78, 216]  }, // ペン = ブルー
+    2: { bg: [37, 99, 235],   border: [29, 78, 216]  }, // ライト = ブルー
     3: { bg: [22, 163, 74],   border: [21, 128, 61]  }, // 弁当 = グリーン
   };
 
@@ -1008,8 +1008,7 @@ function drawCheckListSheet(doc, staff, event) {
     doc.rect(cx - checkboxSize / 2, cy - checkboxSize / 2, checkboxSize, checkboxSize, 'S');
   }
 
-  // 新しいページ
-  doc.addPage();
+  // 先頭ページから描画（呼び出し元で最初のページは用意済み）
   let y = margin;
   y = drawTitleRow(y);
   y = drawHeader(y);
@@ -1092,12 +1091,12 @@ function drawCheckListSheet(doc, staff, event) {
     drawCheckbox(cellX + cols[4].w / 2, y + rowH / 2);
     cellX += cols[4].w;
 
-    // ペンNo（空欄）
+    // ライトNo（空欄）
     cellX += cols[5].w;
-    // ペン貸出
+    // ライト貸出
     drawCheckbox(cellX + cols[6].w / 2, y + rowH / 2);
     cellX += cols[6].w;
-    // ペン返却
+    // ライト返却
     drawCheckbox(cellX + cols[7].w / 2, y + rowH / 2);
     cellX += cols[7].w;
 
@@ -1226,10 +1225,6 @@ export async function generatePositionPDF(data, filename, { preview = false } = 
       drawColumns(doc, data.positions || [], data.staff || [], event, headerY);
     }
 
-    // 配置表の2枚目以降: 貸出・返却 管理チェック表（紙ベース管理用）
-    if (data.type === 'staff') {
-      drawCheckListSheet(doc, data.staff || [], event);
-    }
   }
 
   await applyWatermarkToAllPages(doc);
@@ -1429,6 +1424,130 @@ export async function generateMapPDF(data, filename, { preview = false } = {}) {
   await applyWatermarkToAllPages(doc);
 
   const fname = `${buildPdfFilename(event.name, filename || '配置表マップ', event.date)}.pdf`;
+  if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
+  doc.save(fname);
+}
+
+// 共通の日本語フォントセットアップ: フォント登録 + 髙などの環境依存文字のフォント切替を doc に適用する
+function setupJapanesePdfDoc(doc) {
+  const hasBizUd = USE_BIZ_UD_FONT && Boolean(cachedBizUdFontBase64);
+  const hasMedium = Boolean(cachedMediumFontBase64);
+  const hasFull = Boolean(cachedFontBase64);
+  let fullFontName = null;
+  if (hasBizUd) {
+    doc.addFileToVFS('BIZUDGothic-Bold.ttf', cachedBizUdFontBase64);
+    doc.addFont('BIZUDGothic-Bold.ttf', 'NotoSansJP', 'normal');
+  } else {
+    if (hasMedium) {
+      doc.addFileToVFS('NotoSansJPM.ttf', cachedMediumFontBase64);
+      doc.addFont('NotoSansJPM.ttf', 'NotoSansJP', 'normal');
+    } else if (hasFull) {
+      doc.addFileToVFS('NotoSansJPFull.ttf', cachedFontBase64);
+      doc.addFont('NotoSansJPFull.ttf', 'NotoSansJP', 'normal');
+    }
+    fullFontName = hasFull && hasMedium ? 'NotoSansJPFull' : null;
+    if (fullFontName) {
+      doc.addFileToVFS('NotoSansJPFull.ttf', cachedFontBase64);
+      doc.addFont('NotoSansJPFull.ttf', fullFontName, 'normal');
+    }
+  }
+  function needsFullFont(text) {
+    if (!text) return false;
+    const s = String(text);
+    for (const ch of s) {
+      const c = ch.codePointAt(0);
+      if (c === 0x9AD9) return true;
+      if (c >= 0xF900 && c <= 0xFAFF) return true;
+      if (c >= 0x3400 && c <= 0x4DBF) return true;
+      if (c >= 0xFE30 && c <= 0xFE4F) return true;
+    }
+    return false;
+  }
+  function selectFontForText(text) {
+    if (fullFontName && needsFullFont(text)) doc.setFont(fullFontName, 'normal');
+    else doc.setFont('NotoSansJP', 'normal');
+  }
+  const origText = doc.text.bind(doc);
+  doc.text = function (text, x, y, options) { selectFontForText(text); return origText(text, x, y, options); };
+  const origGetTextWidth = doc.getTextWidth.bind(doc);
+  doc.getTextWidth = function (text) { selectFontForText(text); return origGetTextWidth(text); };
+}
+
+// 貸出・返却 管理チェック表を単独のPDFとして出力（配置表とは独立）
+export async function generateCheckListPDF(data, filename, { preview = false } = {}) {
+  const { jsPDF } = await import('jspdf');
+  await loadJapaneseFont();
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  setupJapanesePdfDoc(doc);
+  const event = data.event || {};
+  drawCheckListSheet(doc, data.staff || [], event);
+  await applyWatermarkToAllPages(doc);
+  const fname = `${buildPdfFilename(event.name, filename || '貸出管理表', event.date)}.pdf`;
+  if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
+  doc.save(fname);
+}
+
+// 客席配置図PDF: 会場に登録された客席配置図（SVG/画像）を1枚出力。他PDFと共通のヘッダー・ウォーターマークを採用。
+export async function generateSeatingMapPDF(data, filename, { preview = false } = {}) {
+  const { jsPDF } = await import('jspdf');
+  await loadJapaneseFont();
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  setupJapanesePdfDoc(doc);
+
+  const pageW = 210, pageH = 297, margin = 8;
+  const event = data.event || {};
+  const venueName = data.venueName || event.venue || '';
+
+  // 共通ヘッダー（配置表PDFと同デザイン）
+  doc.setFontSize(13);
+  doc.setTextColor(...ISCT.monoPrimary);
+  doc.text(event.name || '', margin, margin + 4.5);
+  doc.setFontSize(11);
+  doc.setTextColor(...ISCT.primary);
+  doc.text('客席配置図', pageW - margin, margin + 4.5, { align: 'right' });
+  doc.setFontSize(8);
+  doc.setTextColor(...ISCT.monoSecondary);
+  const dateStr = event.date
+    ? (() => { const d = new Date(event.date); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`; })()
+    : '';
+  const sub = [dateStr, venueName].filter(Boolean).join('　');
+  if (sub) doc.text(sub, margin, margin + 8.5);
+  const headerW = pageW - 2 * margin;
+  doc.setDrawColor(...ISCT.primary);
+  doc.setLineWidth(0.5);
+  doc.line(margin, margin + 10, margin + headerW, margin + 10);
+
+  const topY = margin + 14;
+  const availW = pageW - 2 * margin;
+  const availH = pageH - topY - margin;
+
+  if (!data.mapImage) {
+    doc.setFontSize(10);
+    doc.setTextColor(120, 120, 120);
+    doc.text('客席配置図が未登録です', pageW / 2, topY + availH / 2, { align: 'center' });
+    await applyWatermarkToAllPages(doc);
+    const fname = `${buildPdfFilename(event.name, filename || '客席配置図', event.date)}.pdf`;
+    if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
+    doc.save(fname);
+    return;
+  }
+
+  const { dataUri: png, width: iw, height: ih } = await imageToPngDataUri(data.mapImage);
+  const ratio = Math.min(availW / iw, availH / ih);
+  const drawW = iw * ratio;
+  const drawH = ih * ratio;
+  const imgX = margin + (availW - drawW) / 2;
+  const imgY = topY + (availH - drawH) / 2;
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.2);
+  doc.rect(imgX - 1, imgY - 1, drawW + 2, drawH + 2, 'FD');
+  doc.addImage(png, 'PNG', imgX, imgY, drawW, drawH);
+
+  await applyWatermarkToAllPages(doc);
+
+  const fname = `${buildPdfFilename(event.name, filename || '客席配置図', event.date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
   doc.save(fname);
 }

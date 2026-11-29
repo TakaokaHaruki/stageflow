@@ -50,9 +50,9 @@ function drawWatermarkOnPage(doc, logo, pageW, pageH) {
   const rightX = pageW - margin;
   const centerX = rightX - logoW / 2;
 
-  // 薄く描画（GStateで不透明度を下げる）
+  // 本文の可読性を損なわない範囲でやや濃く描画（GStateで不透明度を調整）
   try {
-    doc.setGState(new doc.GState({ opacity: 0.12 }));
+    doc.setGState(new doc.GState({ opacity: 0.22 }));
   } catch (e) {
     /* GState未対応時はそのまま描画 */
   }
@@ -65,7 +65,7 @@ function drawWatermarkOnPage(doc, logo, pageW, pageH) {
   // ロゴの下に「Created by Takaoka」を中央揃え
   doc.setFont("NotoSansJP", "normal");
   doc.setFontSize(textFont);
-  doc.setTextColor(150, 150, 150);
+  doc.setTextColor(100, 100, 100);
   doc.text(CREATOR_TEXT, centerX, textY, { align: "center" });
 
   // 不透明度を元に戻す

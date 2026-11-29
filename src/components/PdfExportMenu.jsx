@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { FileText, Eye, Download, Loader2, FileStack, MapPin, ClipboardList } from "lucide-react";
+import { FileText, Eye, Download, Loader2, FileStack, MapPin, ClipboardList, ClipboardCheck, LayoutGrid } from "lucide-react";
 import ModalShell, { ModalHeader, ModalFooter } from "@/components/ModalShell";
 import { Button } from "@/components/ui/button";
 import { usePdfExportData } from "@/hooks/usePdfExportData";
 import { useDeviceAuth } from "@/hooks/useDeviceAuth";
 import { invokeWithDevice } from "@/lib/deviceRequest";
-import { generatePositionPDF, generateMapPDF } from "@/lib/pdfGenerator";
+import { generatePositionPDF, generateMapPDF, generateCheckListPDF, generateSeatingMapPDF } from "@/lib/pdfGenerator";
 import { generateMeetingSheetPDF } from "@/lib/meetingSheetPdf";
 import PdfViewerModal from "@/components/PdfViewerModal";
 import { toast } from "sonner";
@@ -17,7 +17,7 @@ import { toast } from "sonner";
  */
 export default function PdfExportMenu({ eventId, event, onClose, initialSelected }) {
   const { canAccess } = useDeviceAuth();
-  const { sheets, sheetsLoading, positions, pins, mapSrc, hasMap } = usePdfExportData(eventId, event);
+  const { sheets, sheetsLoading, positions, staff, pins, mapSrc, hasMap, seatingMapSrc, hasSeatingMap, venueName } = usePdfExportData(eventId, event);
 
   const items = useMemo(() => {
     const list = [
@@ -28,10 +28,22 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
         available: positions.length > 0,
       },
       {
+        id: "checklist",
+        label: "貸出管理表",
+        icon: ClipboardCheck,
+        available: staff.length > 0,
+      },
+      {
         id: "map",
         label: "配置マップ",
         icon: MapPin,
         available: hasMap,
+      },
+      {
+        id: "seating",
+        label: "客席配置図",
+        icon: LayoutGrid,
+        available: hasSeatingMap,
       },
     ];
     for (const sheet of sheets) {
@@ -44,7 +56,7 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
       });
     }
     return list;
-  }, [positions, hasMap, sheets]);
+  }, [positions, staff.length, hasMap, hasSeatingMap, sheets]);
 
   const [selected, setSelected] = useState(() => {
     if (initialSelected && initialSelected.length > 0) {
@@ -75,15 +87,32 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
       const { event: ev, positions: ps = [], staff: sf = [] } = res?.data || {};
       return await generatePositionPDF({ event: ev, positions: ps, staff: sf, type: "staff" }, "配置表", { preview: isPreview });
     }
+    if (item.id === "checklist") {
+      const res = await invokeWithDevice("exportPositionPDF", { eventId, type: "staff" });
+      const { event: ev, staff: sf = [] } = res?.data || {};
+      return await generateCheckListPDF({ event: ev, staff: sf }, "貸出管理表", { preview: isPreview });
+    }
     if (item.id === "map") {
+      // ピン留めは開演中の配置のみ対象
+      const duringPositions = positions.filter((p) => (p.time_slot || "開場中") === "開演中");
+      const duringNames = new Set(duringPositions.map((p) => p.name));
       return await generateMapPDF(
         {
           event,
           mapImage: mapSrc,
-          pins: pins.map((p) => ({ position_name: p.position_name, map_x: p.map_x, map_y: p.map_y })),
-          positions,
+          pins: pins
+            .filter((p) => duringNames.has(p.position_name))
+            .map((p) => ({ position_name: p.position_name, map_x: p.map_x, map_y: p.map_y })),
+          positions: duringPositions,
         },
         "配置マップ",
+        { preview: isPreview }
+      );
+    }
+    if (item.id === "seating") {
+      return await generateSeatingMapPDF(
+        { event, venueName, mapImage: seatingMapSrc },
+        "客席配置図",
         { preview: isPreview }
       );
     }

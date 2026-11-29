@@ -106,12 +106,11 @@ export default function PositionMapManager({ eventId }) {
     };
   }, [mapImageSource]);
 
+  // ピン留めは開演中の配置のみ対象とする
   const positions = useMemo(() => {
-    return [...rawPositions].sort((a, b) => {
-      const sa = (a.time_slot || "開場中").localeCompare(b.time_slot || "開場中");
-      if (sa !== 0) return sa;
-      return (a.order ?? 0) - (b.order ?? 0);
-    });
+    return [...rawPositions]
+      .filter((p) => (p.time_slot || "開場中") === "開演中")
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }, [rawPositions]);
 
   const savePin = (positionName, x, y) => {
@@ -193,7 +192,7 @@ export default function PositionMapManager({ eventId }) {
       <SectionHeader
         icon={MapPin}
         title="配置表マップ"
-        description={positions.length ? `${positions.length}ポジション` : undefined}
+        description={`ピン留めは開演中の配置のみ　${positions.length ? `${positions.length}ポジション` : ""}`}
         actions={
           <Button
             size="sm"

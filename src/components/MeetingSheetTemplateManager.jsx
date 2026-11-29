@@ -18,7 +18,7 @@ export default function MeetingSheetTemplateManager() {
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const { isAdmin } = useUserRole();
+  const { canEdit } = useUserRole();
 
   const load = async () => {
     setLoading(true);
@@ -75,7 +75,7 @@ export default function MeetingSheetTemplateManager() {
         icon={FileStack}
         title="ミーティング用紙テンプレート"
         subtitle="全体共通の本文テンプレートを管理します。用紙編集から適用できます。"
-        actions={isAdmin && (
+        actions={canEdit && (
           <Button onClick={openNew} size="sm">
             <Plus className="h-4 w-4" />新規作成
           </Button>
@@ -90,7 +90,7 @@ export default function MeetingSheetTemplateManager() {
         <div className="rounded-xl border border-dashed border-border bg-muted/30 py-12 text-center">
           <FileStack className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
           <p className="text-sm text-muted-foreground">テンプレートがありません</p>
-          {isAdmin && (
+          {canEdit && (
             <Button onClick={openNew} variant="outline" size="sm" className="mt-4">
               <Plus className="h-4 w-4" />新規作成
             </Button>
@@ -110,7 +110,7 @@ export default function MeetingSheetTemplateManager() {
                   </div>
                 </div>
               </div>
-              {isAdmin && (
+              {canEdit && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
                     <Pencil className="h-3.5 w-3.5" />編集
@@ -125,7 +125,7 @@ export default function MeetingSheetTemplateManager() {
         </div>
       )}
 
-      {editorOpen && isAdmin && (
+      {editorOpen && canEdit && (
         <MeetingSheetTemplateEditor
           template={editing}
           onSave={handleSave}

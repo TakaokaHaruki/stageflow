@@ -46,6 +46,16 @@ export function usePdfExportData(eventId, event) {
     enabled: !!eventId,
   });
 
+  // スタッフ一覧（貸出管理表PDF用）
+  const { data: staff = [] } = useQuery({
+    queryKey: ["staff", eventId],
+    queryFn: async () => {
+      const res = await base44.functions.invoke("getStaffList", { eventId });
+      return res?.data?.staff ?? [];
+    },
+    enabled: !!eventId,
+  });
+
   const venue = useMemo(() => {
     const name = (event?.venue || "").trim();
     if (!name) return null;
@@ -63,6 +73,15 @@ export function usePdfExportData(eventId, event) {
     if (event?.map_image_url) return { type: "image", url: event.map_image_url };
     return null;
   }, [venueId, seatingMaps, event]);
+
+  // 客席配置図PDF用：会場に登録された客席配置図のみ（イベント地図画像は含めない）
+  const seatingMapSource = useMemo(() => {
+    if (venueId) {
+      const sm = seatingMaps.find((m) => m.venue_id === venueId && m.svg_url);
+      if (sm?.svg_url) return { type: "svg", url: sm.svg_url };
+    }
+    return null;
+  }, [venueId, seatingMaps]);
 
   const [mapSrc, setMapSrc] = useState("");
   useEffect(() => {
@@ -84,12 +103,36 @@ export function usePdfExportData(eventId, event) {
     return () => { cancelled = true; };
   }, [mapImageSource]);
 
+  const [seatingMapSrc, setSeatingMapSrc] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    setSeatingMapSrc("");
+    if (!seatingMapSource) return;
+    if (seatingMapSource.type === "image") {
+      setSeatingMapSrc(seatingMapSource.url);
+      return;
+    }
+    fetch(seatingMapSource.url)
+      .then((r) => r.text())
+      .then((text) => {
+        if (!cancelled) setSeatingMapSrc(svgDataUri(text));
+      })
+      .catch(() => {
+        if (!cancelled) setSeatingMapSrc(seatingMapSource.url);
+      });
+    return () => { cancelled = true; };
+  }, [seatingMapSource]);
+
   return {
     sheets,
     sheetsLoading,
     positions: rawPositions,
+    staff,
     pins,
     mapSrc,
     hasMap: Boolean(mapSrc),
+    seatingMapSrc,
+    hasSeatingMap: Boolean(seatingMapSrc),
+    venueName: venue?.name || event?.venue || "",
   };
 }

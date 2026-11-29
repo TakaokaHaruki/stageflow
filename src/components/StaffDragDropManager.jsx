@@ -674,7 +674,7 @@ export default function StaffDragDropManager({ eventId, isLocked = false }) {
 
       {canEdit && (
         <div className="mb-1.5">
-          <AssignmentSheetMetaEditor eventId={eventId} event={event} canEdit={canEdit && !isLocked} />
+          <AssignmentSheetMetaEditor eventId={eventId} event={event} canEdit={canEdit && !isLocked} staffList={staffList} />
         </div>
       )}
 

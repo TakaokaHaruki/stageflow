@@ -9,6 +9,14 @@ function normalizeSlot(slot) {
   return slot === "開場前" ? "開場中" : slot || "開場中";
 }
 
+// list/filter の戻り値が配列またはページ形式のどちらでも扱えるよう正規化する
+function toArray(res) {
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res.items)) return res.items;
+  return [];
+}
+
 /**
  * 直近10イベントから、スタッフ名ごと・時間帯ごとのポジション出現回数を集計する。
  * 戻り値: {
@@ -20,17 +28,18 @@ export function useStaffTrends(eventId) {
   const { data = { tally: {}, recentEvents: [], positionsPerEvent: [] }, isLoading, isFetching } = useQuery({
     queryKey: ["staffTrends", eventId || null],
     queryFn: async () => {
-      const events = await base44.entities.Event.list("-date", 200);
+      const eventsRes = await base44.entities.Event.list({ sort: "-date", limit: 200 });
+      const events = toArray(eventsRes);
       // 現在のイベントを除外して過去履歴のみを対象にする
       const recentEvents = (eventId
-        ? (events || []).filter((e) => e.id !== eventId)
-        : events || []
+        ? events.filter((e) => e.id !== eventId)
+        : events
       ).slice(0, 10);
 
       if (recentEvents.length === 0) return { tally: {}, recentEvents: [], positionsPerEvent: [] };
 
       const positionsPerEvent = await Promise.all(
-        recentEvents.map((e) => base44.entities.Position.filter({ event_id: e.id }))
+        recentEvents.map(async (e) => toArray(await base44.entities.Position.filter({ event_id: e.id })))
       );
 
       const tally = {};
@@ -46,6 +55,7 @@ export function useStaffTrends(eventId) {
           const posName = pos.name || pos.role || "";
           if (!posName) return;
           names.forEach((n) => {
+            if (!n) return;
             if (!byStaffSlot[n]) byStaffSlot[n] = {};
             if (!byStaffSlot[n][slot]) byStaffSlot[n][slot] = new Set();
             byStaffSlot[n][slot].add(posName);
