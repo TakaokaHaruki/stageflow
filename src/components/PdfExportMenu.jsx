@@ -214,15 +214,15 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
               </label>
               {item.available && (
                 <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7 shrink-0"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 shrink-0 gap-1 px-2 text-[11px]"
                   onClick={() => handlePreview(item)}
                   disabled={busy || outputting}
-                  title="プレビュー"
-                  aria-label={`${item.label}をプレビュー`}
+                  title={`${item.label}をプレビュー`}
                 >
-                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
+                  {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
+                  プレビュー
                 </Button>
               )}
             </div>
