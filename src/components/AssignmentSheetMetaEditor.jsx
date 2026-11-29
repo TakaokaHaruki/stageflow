@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Input } from "@/components/ui/input";
 import { User, Shirt } from "lucide-react";
 import { toast } from "sonner";
 
@@ -51,18 +50,19 @@ export default function AssignmentSheetMetaEditor({ eventId, event, canEdit, sta
   const listId = `chief-cloak-staff-${eventId}`;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border bg-card p-2 shadow-card">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
       <datalist id={listId}>
         {staffNames.map((n) => (
           <option key={n} value={n} />
         ))}
       </datalist>
-      <div className="flex items-center gap-1.5">
-        <User className="h-3.5 w-3.5 text-primary shrink-0" />
-        <span className="text-[11px] font-bold text-muted-foreground shrink-0">チーフ</span>
-        <Input
+      <div className="flex items-center gap-1">
+        <User className="h-3 w-3 text-primary shrink-0" />
+        <span className="font-semibold shrink-0">チーフ</span>
+        <input
+          type="text"
           list={listId}
-          className="h-7 w-40 text-xs"
+          className="h-6 w-28 rounded border border-border bg-card px-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:opacity-50"
           value={chiefName}
           onChange={(e) => setChiefName(e.target.value)}
           onBlur={() => save("chief_name", chiefName)}
@@ -70,12 +70,13 @@ export default function AssignmentSheetMetaEditor({ eventId, event, canEdit, sta
           disabled={saving}
         />
       </div>
-      <div className="flex items-center gap-1.5">
-        <Shirt className="h-3.5 w-3.5 text-primary shrink-0" />
-        <span className="text-[11px] font-bold text-muted-foreground shrink-0">クローク</span>
-        <Input
+      <div className="flex items-center gap-1">
+        <Shirt className="h-3 w-3 text-primary shrink-0" />
+        <span className="font-semibold shrink-0">クローク</span>
+        <input
+          type="text"
           list={listId}
-          className="h-7 w-40 text-xs"
+          className="h-6 w-28 rounded border border-border bg-card px-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:opacity-50"
           value={cloakName}
           onChange={(e) => setCloakName(e.target.value)}
           onBlur={() => save("cloak_name", cloakName)}
@@ -83,7 +84,7 @@ export default function AssignmentSheetMetaEditor({ eventId, event, canEdit, sta
           disabled={saving}
         />
       </div>
-      <span className="text-[10px] text-muted-foreground/80">リアルタイムで保存されます</span>
+      <span className="text-[9px] text-muted-foreground/70">自動保存</span>
     </div>
   );
 }
