@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { FileText, Eye, Download, Loader2, FileStack, MapPin, ClipboardList, ClipboardCheck, LayoutGrid } from "lucide-react";
 import ModalShell, { ModalHeader, ModalFooter } from "@/components/ModalShell";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,22 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
     }
     return new Set(items.filter((i) => i.available).map((i) => i.id));
   });
+  // データ取得完了で選択項目の可用状態が変化した際、初回マウント時（データ未取得）に
+  // initialSelected がフィルタで脱落していたら、データ到着後に再選択する
+  useEffect(() => {
+    setSelected((prev) => {
+      const availableIds = items.filter((i) => i.available).map((i) => i.id);
+      if (availableIds.length === 0) return prev;
+      if (initialSelected && initialSelected.length > 0) {
+        const wanted = initialSelected.filter((id) => availableIds.includes(id));
+        const next = new Set(prev);
+        wanted.forEach((id) => next.add(id));
+        return next;
+      }
+      if (prev.size === 0) return new Set(availableIds);
+      return prev;
+    });
+  }, [items, initialSelected]);
   const [generatingId, setGeneratingId] = useState(null);
   const [outputting, setOutputing] = useState(false);
   const [preview, setPreview] = useState(null); // { blobUrl, filename }
@@ -129,7 +145,7 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
       const result = await generateOne(item, { preview: true });
       if (result?.blobUrl) setPreview(result);
     } catch (e) {
-      if (e?.message !== "device_required") toast.error("プレビューの生成に失敗しました");
+      if (e?.message !== "device_required") toast.error(`プレビューの生成に失敗しました：${e?.message || e}`);
     } finally {
       setGeneratingId(null);
     }

@@ -75,13 +75,18 @@ function drawWatermarkOnPage(doc, logo, pageW, pageH) {
 }
 
 // 全ページにウォーターマークを適用（保存・出力の直前に呼ぶ）
+// ウォーターマーク描画の失敗がPDF生成自体を壊さないよう、全体をtry/catchで保護する。
 export async function applyWatermarkToAllPages(doc) {
-  const logo = await loadLogo();
-  const pageCount = doc.getNumberOfPages();
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-    const pageW = doc.internal.pageSize.getWidth();
-    const pageH = doc.internal.pageSize.getHeight();
-    drawWatermarkOnPage(doc, logo, pageW, pageH);
-  }
+  try {
+    const logo = await loadLogo();
+    const pageCount = doc.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      try {
+        doc.setPage(i);
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        drawWatermarkOnPage(doc, logo, pageW, pageH);
+      } catch (e) { /* 1ページ分の描画失敗は無視して次ページへ */ }
+    }
+  } catch (e) { /* ウォーターマーク全体の失敗はPDF生成に影響させない */ }
 }
