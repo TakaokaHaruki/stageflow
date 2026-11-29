@@ -37,7 +37,7 @@ import EmergencyContactManager from "@/components/EmergencyContactManager";
 import SharedFileManager from "@/components/SharedFileManager";
 import MeetingSheetManager from "@/components/MeetingSheetManager";
 import EventRecordManager from "@/components/records/EventRecordManager";
-import { isEventLocked } from "@/lib/eventLock";
+import { isEventLocked, isPastEventLocked } from "@/lib/eventLock";
 import { useEditingPresence } from "@/hooks/useEditingPresence";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import EditingPresenceHeader from "@/components/EditingPresenceHeader";
@@ -200,6 +200,9 @@ export default function EventDetail() {
   }
 
   const eventLocked = !isAdmin && isEventLocked(event);
+  // チーフ権限では開催日から1日経過すると閲覧のみ（管理設定タブは除く）
+  const chiefPastLocked = isChief && isPastEventLocked(event);
+  const editLocked = eventLocked || chiefPastLocked;
 
   const desktopTabs = [
     { id: "staff", label: "スタッフ管理", icon: Users },
@@ -371,10 +374,10 @@ export default function EventDetail() {
             animate="animate"
             exit="exit"
           >
-            {activeTab === "staff" && <StaffManagement eventId={eventId} isLocked={eventLocked} />}
-            {activeTab === "dragdrop" && <StaffDragDropManager eventId={eventId} isLocked={eventLocked} />}
+            {activeTab === "staff" && <StaffManagement eventId={eventId} isLocked={editLocked} />}
+            {activeTab === "dragdrop" && <StaffDragDropManager eventId={eventId} isLocked={editLocked} />}
             {activeTab === "records" && (
-              <EventRecordManager eventId={eventId} eventName={event.name} eventDate={event.date} />
+              <EventRecordManager eventId={eventId} eventName={event.name} eventDate={event.date} isLocked={editLocked} />
             )}
             {activeTab === "admin" && (
               <AdminSettings
@@ -390,8 +393,8 @@ export default function EventDetail() {
             {activeTab === "settings" && settingsSection === "preset_apply" && <PositionTypeManagement eventId={eventId} section="presets" mode="event-apply" />}
             {activeTab === "settings" && settingsSection === "emergency_contacts" && <EmergencyContactManager eventId={eventId} isLocked={eventLocked} />}
             {activeTab === "seating_map" && <SeatingMapViewer eventId={eventId} />}
-            {activeTab === "position_map" && <PositionMapManager eventId={eventId} />}
-            {activeTab === "files" && <SharedFileManager eventId={eventId} showAll={true} isLocked={eventLocked} />}
+            {activeTab === "position_map" && <PositionMapManager eventId={eventId} isLocked={editLocked} />}
+            {activeTab === "files" && <SharedFileManager eventId={eventId} showAll={true} isLocked={editLocked} />}
             {activeTab === "meeting_sheet" && (
               <MeetingSheetManager
                 eventId={eventId}
@@ -400,7 +403,7 @@ export default function EventDetail() {
                 venue={event.venue}
                 eventChief={event.chief_name}
                 eventCloak={event.cloak_name}
-                canEdit={isPrivileged}
+                canEdit={isPrivileged && !chiefPastLocked}
                 eventTimes={{
                   time_priority: event.time_priority,
                   time_priority_end: event.time_priority_end,

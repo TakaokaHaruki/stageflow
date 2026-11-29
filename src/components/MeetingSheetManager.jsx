@@ -7,6 +7,7 @@ import SectionHeader from "@/components/SectionHeader";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import MeetingSheetEditor from "@/components/MeetingSheetEditor";
 import PdfExportMenu from "@/components/PdfExportMenu";
+import EventLockBanner from "@/components/EventLockBanner";
 import { getJstNow } from "@/lib/accessTracker";
 
 export default function MeetingSheetManager({ eventId, eventName, eventDate, venue, eventChief, eventCloak, canEdit, eventTimes }) {
@@ -96,6 +97,8 @@ export default function MeetingSheetManager({ eventId, eventName, eventDate, ven
           </Button>
         )}
       />
+
+      {!canEdit && <div className="mb-2"><EventLockBanner /></div>}
 
       {loading ? (
         <div className="flex justify-center py-12">

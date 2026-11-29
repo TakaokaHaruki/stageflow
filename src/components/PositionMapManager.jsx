@@ -7,6 +7,7 @@ import SectionHeader from "@/components/SectionHeader";
 import { useUserRole } from "@/hooks/useUserRole";
 import { usePositionMapPins } from "@/hooks/usePositionMapPins";
 import PdfExportMenu from "@/components/PdfExportMenu";
+import EventLockBanner from "@/components/EventLockBanner";
 import { loadEventById } from "@/lib/eventLoader";
 import { TIME_SLOT_STYLES } from "@/lib/constants";
 
@@ -24,9 +25,9 @@ function staffListOf(pos) {
   return pos.staff_names || [];
 }
 
-export default function PositionMapManager({ eventId }) {
+export default function PositionMapManager({ eventId, isLocked = false }) {
   const { canEdit } = useUserRole();
-  const editable = canEdit;
+  const editable = canEdit && !isLocked;
 
   const mapWrapRef = useRef(null);
   const [activePositionName, setActivePositionName] = useState(null);
@@ -206,6 +207,8 @@ export default function PositionMapManager({ eventId }) {
           </Button>
         }
       />
+
+      {isLocked && <div className="mb-1"><EventLockBanner /></div>}
 
       {noVenue && (
         <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">

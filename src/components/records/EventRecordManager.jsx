@@ -12,8 +12,9 @@ import { RECORD_CATEGORIES } from "@/lib/eventRecordCategories";
 import { LIVE_SYNC_INTERVAL } from "@/lib/liveSync";
 import { useUserRole } from "@/hooks/useUserRole";
 import { getUserDisplayName } from "@/lib/userDisplay";
+import EventLockBanner from "@/components/EventLockBanner";
 
-export default function EventRecordManager({ eventId, eventName = "", eventDate = "" }) {
+export default function EventRecordManager({ eventId, eventName = "", eventDate = "", isLocked = false }) {
   const { isAdmin } = useUserRole();
   const [user, setUser] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -65,7 +66,7 @@ export default function EventRecordManager({ eventId, eventName = "", eventDate 
     onError: () => toast.error("削除に失敗しました"),
   });
 
-  const canModify = (record) => isAdmin || (!!user?.id && record.created_by_id === user.id);
+  const canModify = (record) => !isLocked && (isAdmin || (!!user?.id && record.created_by_id === user.id));
   const visible = records.filter((r) => filter === "すべて" || (r.category || "その他") === filter);
   const filterItems = [
     { id: "すべて", label: "すべて", icon: Layers },
@@ -76,22 +77,26 @@ export default function EventRecordManager({ eventId, eventName = "", eventDate 
     <div className="space-y-3">
       <SectionHeader icon={Camera} title="イベント記録" description={`${records.length}件`} />
 
-      {editing ? (
-        <EventRecordForm
-          eventId={eventId}
-          eventName={eventName}
-          eventDate={eventDate}
-          record={editing}
-          onCancel={() => setEditing(null)}
-          onSaved={(data) => updateMutation.mutateAsync({ id: editing.id, data })}
-        />
-      ) : (
-        <EventRecordForm
-          eventId={eventId}
-          eventName={eventName}
-          eventDate={eventDate}
-          onSaved={(data) => createMutation.mutateAsync(data)}
-        />
+      {isLocked && <div className="mb-2"><EventLockBanner /></div>}
+
+      {!isLocked && (
+        editing ? (
+          <EventRecordForm
+            eventId={eventId}
+            eventName={eventName}
+            eventDate={eventDate}
+            record={editing}
+            onCancel={() => setEditing(null)}
+            onSaved={(data) => updateMutation.mutateAsync({ id: editing.id, data })}
+          />
+        ) : (
+          <EventRecordForm
+            eventId={eventId}
+            eventName={eventName}
+            eventDate={eventDate}
+            onSaved={(data) => createMutation.mutateAsync(data)}
+          />
+        )
       )}
 
       <SectionTabBar
