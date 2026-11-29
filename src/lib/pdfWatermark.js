@@ -1,4 +1,4 @@
-// 全PDFの右下に薄いロゴウォーターマークと「Created by Takaoka」を描画する共通モジュール。
+// 全PDFの右下に薄いロゴウォーターマークと「Supported by Takaoka」を描画する共通モジュール。
 // 各PDF生成関数で全ページ描画完了後に applyWatermarkToAllPages(doc) を呼ぶ。
 
 const LOGO_URL = "https://base44.app/api/apps/6a04d375dd2d16805b295b5a/files/mp/public/6a04d375dd2d16805b295b5a/d7e2f908adce0f4fa31f27d7e6ecb43b_crewly-logo.png";
@@ -33,20 +33,21 @@ async function loadLogo() {
   return cachedLogo;
 }
 
-const CREATOR_TEXT = "Created by Takaoka";
+const CREATOR_TEXT = "Supported by Takaoka";
 
 // 現在のページにウォーターマークを描画
 function drawWatermarkOnPage(doc, logo, pageW, pageH) {
   const margin = 6;
   const logoW = 26; // mm
   const textFont = 5.5;
-  const textGap = 1.2;
-  const textH = textFont * 0.3528 * 1.3; // pt→mm換算 (pt*0.3528) 行高
+  const textGap = 0.2; // mm — ロゴと文字の間隔をかなり詰める
+  const F = textFont * 0.3528; // pt→mm
+  const textH = F; // 1行の高さ
 
-  const blockH = (logo ? logoW * (logo.h / logo.w) : 0) + textGap + textH;
   const bottomY = pageH - margin;
-  const logoBottomY = bottomY - textH;
-  const textY = bottomY - textFont * 0.3528 * 0.3;
+  const textY = bottomY - 0.3 * F; // ベースライン
+  const textTopY = bottomY - textH;
+  const logoBottomY = textTopY - textGap;
   const rightX = pageW - margin;
   const centerX = rightX - logoW / 2;
 
@@ -62,7 +63,7 @@ function drawWatermarkOnPage(doc, logo, pageW, pageH) {
     doc.addImage(logo.dataUri, "PNG", rightX - logoW, logoBottomY - logoH_mm, logoW, logoH_mm);
   }
 
-  // ロゴの下に「Created by Takaoka」を中央揃え
+  // ロゴのすぐ下に「Supported by Takaoka」を中央揃え
   doc.setFont("NotoSansJP", "normal");
   doc.setFontSize(textFont);
   doc.setTextColor(100, 100, 100);

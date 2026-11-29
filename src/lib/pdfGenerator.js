@@ -348,10 +348,17 @@ function drawReportHeader(doc, event, partLabel) {
   doc.setFont('NotoSansJP', 'normal');
   doc.setTextColor(...ISCT.monoPrimary);
   doc.text(event.name || '', x0, MARGIN + 4.5);
+
+  // ヘッダー右側：文書種類「配置表」（他PDFと同様の右揃え表記）
+  doc.setFontSize(11);
+  doc.setTextColor(...ISCT.primary);
+  doc.text('配置表', PAGE_W - MARGIN, MARGIN + 4.5, { align: 'right' });
+
+  // 複数公演モード時は部名を2行目右側に併記
   if (partLabel) {
-    doc.setFontSize(11);
-    doc.setTextColor(...ISCT.primary);
-    doc.text(partLabel, PAGE_W - MARGIN, MARGIN + 4.5, { align: 'right' });
+    doc.setFontSize(8);
+    doc.setTextColor(...ISCT.monoSecondary);
+    doc.text(partLabel, PAGE_W - MARGIN, MARGIN + 8.5, { align: 'right' });
   }
 
   // 日時・会場
