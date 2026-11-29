@@ -14,6 +14,7 @@ import EventListItem from "@/components/EventListItem";
 import UserRestrictionBanner from "@/components/UserRestrictionBanner";
 import { LIVE_SYNC_INTERVAL } from "@/lib/liveSync";
 import { formatJaDate } from "@/lib/dateFormat";
+import { isPastEventLocked } from "@/lib/eventLock";
 
 function getTodayJST() {
   const now = new Date();
@@ -132,6 +133,7 @@ export default function Events() {
           isToday={isToday(date)}
           isAdmin={isAdmin}
           canEdit={canEdit}
+          canDelete={canEdit && (isAdmin || !isPastEventLocked(event))}
           onEdit={handleEdit}
           onDelete={handleDelete}
         />
