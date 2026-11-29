@@ -40,7 +40,7 @@ import EventRecordManager from "@/components/records/EventRecordManager";
 import { isEventLocked } from "@/lib/eventLock";
 import { useEditingPresence } from "@/hooks/useEditingPresence";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
-import EditingPresenceBanner from "@/components/EditingPresenceBanner";
+import EditingPresenceHeader from "@/components/EditingPresenceHeader";
 import { PresenceContext } from "@/lib/presenceContext";
 
 const tabVariants = {
@@ -307,6 +307,7 @@ export default function EventDetail() {
               </div>
             )}
           </div>
+          <EditingPresenceHeader presences={presences} currentUserId={presenceUserId ?? currentUser?.id} />
           <button
             type="button"
             onClick={() => setConfirmScreenSaver(true)}
@@ -362,9 +363,6 @@ export default function EventDetail() {
           <div className="max-w-[1400px] mx-auto px-2 pt-0 pb-16 sm:pb-8">
         <PresenceContext.Provider value={{ reportActivity, presences, currentUserId: presenceUserId ?? currentUser?.id }}>
         <UserRestrictionBanner role={role} />
-        {activeTab !== "seating_map" && (
-          <EditingPresenceBanner presences={presences} currentUserId={presenceUserId ?? currentUser?.id} />
-        )}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${activeTab}-${activeManagementChild || "main"}-${tabResetKey}`}
