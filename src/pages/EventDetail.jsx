@@ -41,6 +41,7 @@ import { isEventLocked, isPastEventLocked } from "@/lib/eventLock";
 import { useEditingPresence } from "@/hooks/useEditingPresence";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import EditingPresenceHeader from "@/components/EditingPresenceHeader";
+import EventPdfShortcut from "@/components/EventPdfShortcut";
 import { PresenceContext } from "@/lib/presenceContext";
 
 const tabVariants = {
@@ -311,6 +312,7 @@ export default function EventDetail() {
             )}
           </div>
           <EditingPresenceHeader presences={presences} currentUserId={presenceUserId ?? currentUser?.id} />
+          <EventPdfShortcut eventId={eventId} event={event} />
           <button
             type="button"
             onClick={() => setConfirmScreenSaver(true)}
