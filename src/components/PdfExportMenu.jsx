@@ -17,7 +17,7 @@ import { toast } from "sonner";
  */
 export default function PdfExportMenu({ eventId, event, onClose, initialSelected }) {
   const { canAccess } = useDeviceAuth();
-  const { sheets, sheetsLoading, positions, staff, pins, mapSrc, hasMap, seatingMapSrc, hasSeatingMap, venueName } = usePdfExportData(eventId, event);
+  const { sheets, sheetsLoading, positions, staff, pins, mapSrc, hasMap, seatingMapSrc, hasSeatingMap, venueName, mapDataReady } = usePdfExportData(eventId, event);
 
   const items = useMemo(() => {
     const list = [
@@ -37,7 +37,7 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
         id: "map",
         label: "配置マップ",
         icon: MapPin,
-        available: hasMap,
+        available: hasMap && mapDataReady,
       },
       {
         id: "seating",
@@ -56,7 +56,7 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
       });
     }
     return list;
-  }, [positions, staff.length, hasMap, hasSeatingMap, sheets]);
+  }, [positions, staff.length, hasMap, hasSeatingMap, sheets, mapDataReady]);
 
   const [selected, setSelected] = useState(() => {
     if (initialSelected && initialSelected.length > 0) {
@@ -109,6 +109,11 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
       return await generateCheckListPDF({ event: ev, staff: sf }, "貸出管理表", { preview: isPreview });
     }
     if (item.id === "map") {
+      // ピン描画に必要なデータが揃う前に生成するとピンが欠落するため保証する
+      if (!mapDataReady) {
+        toast.error("配置マップのデータを読み込んでいます。少し待ってから再試行してください。");
+        throw new Error("map_data_not_ready");
+      }
       // ピン留めは開演中の配置のみ対象
       const duringPositions = positions.filter((p) => (p.time_slot || "開場中") === "開演中");
       const duringNames = new Set(duringPositions.map((p) => p.name));

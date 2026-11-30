@@ -27,7 +27,7 @@ export function usePdfExportData(eventId, event) {
   });
 
   // 会場・客席配置図
-  const { data: venues = [] } = useQuery({
+  const { data: venues = [], isLoading: venuesLoading } = useQuery({
     queryKey: ["venues"],
     queryFn: () => base44.entities.Venue.list(),
   });
@@ -37,7 +37,7 @@ export function usePdfExportData(eventId, event) {
   });
 
   // ポジション一覧（配置マップPDFのスタッフ重ね描画用）
-  const { data: rawPositions = [] } = useQuery({
+  const { data: rawPositions = [], isLoading: positionsLoading } = useQuery({
     queryKey: ["positions", eventId],
     queryFn: async () => {
       const res = await base44.functions.invoke("getPositionList", { eventId });
@@ -63,7 +63,7 @@ export function usePdfExportData(eventId, event) {
   }, [event, venues]);
 
   const venueId = venue?.id || "";
-  const { pins = [] } = usePositionMapPins(venueId);
+  const { pins = [], isLoading: pinsLoading } = usePositionMapPins(venueId);
 
   const mapImageSource = useMemo(() => {
     if (venueId) {
@@ -123,6 +123,15 @@ export function usePdfExportData(eventId, event) {
     return () => { cancelled = true; };
   }, [seatingMapSource]);
 
+  // 配置マップPDFのピン描画に必要なデータが揃ったかどうか。
+  // positions と pins がともに未取得だとピンが「出たり消えたり」するため、
+  // 両方の読み込みが完了するまで生成を保留する。
+  const mapDataReady =
+    Boolean(mapSrc) &&
+    !venuesLoading &&
+    !positionsLoading &&
+    (!venueId || !pinsLoading);
+
   return {
     sheets,
     sheetsLoading,
@@ -134,5 +143,6 @@ export function usePdfExportData(eventId, event) {
     seatingMapSrc,
     hasSeatingMap: Boolean(seatingMapSrc),
     venueName: venue?.name || event?.venue || "",
+    mapDataReady,
   };
 }
