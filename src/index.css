@@ -134,6 +134,11 @@
 select { color-scheme: light; }
 .dark select { color-scheme: dark; }
 
+/* 配置表: タッチ操作のドラッグ&ドロップでブラウザのスクロールと干渉させない */
+.touch-dnd-scope [draggable="true"] {
+  touch-action: none;
+}
+
 input[type="date"],
 input[type="time"] {
   -webkit-appearance: none;

@@ -43,6 +43,7 @@ import EventLockBanner from "@/components/EventLockBanner";
 import { LOCK_TOOLTIP_TEXT } from "@/lib/eventLock";
 import { usePresence, usePresenceActivity } from "@/lib/presenceContext";
 import { parseJst, ACTIVE_WINDOW_MS } from "@/lib/presenceTime";
+import { enableTouchDnD } from "@/lib/touchDnDPolyfill";
 
 export default function StaffDragDropManager({ eventId, isLocked = false }) {
   const queryClient = useQueryClient();
@@ -109,6 +110,9 @@ export default function StaffDragDropManager({ eventId, isLocked = false }) {
       setMobileSlot(CONTINUOUS_SLOT);
     }
   }, [continuousMode]);
+
+  // iPad等のタッチ操作でドラッグ&ドロップによるスタッフ配置を有効化
+  useEffect(() => { enableTouchDnD(); }, []);
 
   const { lockedNames, isLocked: isStaffLocked, toggleLock, clearAllLocks } = useLockedStaff(eventId, event ?? null);
   const { tally: staffTrends, recentEvents: trendEvents } = useStaffTrends(eventId);
@@ -634,7 +638,7 @@ export default function StaffDragDropManager({ eventId, isLocked = false }) {
   const shouldMaskStaffNames = role !== "admin" && role !== "chief";
 
   return (
-    <div>
+    <div className="touch-dnd-scope">
       <SectionHeader
         icon={ClipboardList}
         title="配置表"
