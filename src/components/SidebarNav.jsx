@@ -21,10 +21,11 @@ export default function SidebarNav({ tabs, activeTab, onSelectTab, topOffset = 5
 
   return (
     <>
-      {/* 展開時のぼかしオーバーレイ（トップバー以外を覆う） */}
+      {/* 展開時のぼかしオーバーレイ（トップバー以外を覆う）。タップでサイドバーを収納 */}
       <div
-        className={`hidden sm:block fixed left-0 right-0 bottom-0 z-30 pointer-events-none transition-opacity duration-150 bg-black/5 dark:bg-black/25 backdrop-blur-sm ${expanded ? "opacity-100" : "opacity-0"}`}
+        className={`hidden sm:block fixed left-0 right-0 bottom-0 z-30 transition-opacity duration-150 bg-black/5 dark:bg-black/25 backdrop-blur-sm ${expanded ? "opacity-100 pointer-events-auto cursor-pointer" : "opacity-0 pointer-events-none"}`}
         style={{ top }}
+        onClick={() => setCollapsed(true)}
         aria-hidden="true"
       />
 
