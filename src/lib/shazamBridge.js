@@ -16,7 +16,7 @@
 
 import { base44 } from "@/api/base44Client";
 
-const CLIP_DURATION_MS = 5000;
+const CLIP_DURATION_MS = 10000;
 
 let mediaStream = null;
 let isRunning = false;

@@ -4,7 +4,7 @@ import { secrets } from 'base44:runtime';
 /**
  * ブラウザで録音した音声をAudD APIで曲認識する。
  * フロントエンドから file_uri（UploadPrivateFile の戻り値）を受け取り、
- * 署名URLで音声を取得してAudDへ転送、曲名・アーティストを返す。
+ * 署名URLを生成してAudD APIの url パラメータへ渡す。
  */
 export default async function(req) {
   try {
@@ -18,18 +18,16 @@ export default async function(req) {
     const token = secrets.get("AUDD_TOKEN");
     if (!token) return Response.json({ status: 'error', message: 'AUDD_TOKEN not configured' }, { status: 500 });
 
-    // プライベートファイルの署名URLを取得
-    const { signed_url } = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({ file_uri });
+    // プライベートファイルの署名URLを取得（AudDが直接取得できるよう十分な有効期限を設定）
+    const { signed_url } = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({
+      file_uri,
+      expires_in: 600,
+    });
     if (!signed_url) return Response.json({ status: 'error', message: 'Failed to sign audio URL' }, { status: 500 });
 
-    // 音声データを取得
-    const audioRes = await fetch(signed_url, { signal: AbortSignal.timeout(15000) });
-    if (!audioRes.ok) return Response.json({ status: 'error', message: 'Failed to fetch audio' });
-    const audioBlob = await audioRes.blob();
-
-    // AudD APIへ転送
+    // AudD APIへ署名URLを渡して認識（音声ファイルを直接POSTする代わりにURL方式を使用）
     const formData = new FormData();
-    formData.append('audio', audioBlob, 'clip.webm');
+    formData.append('url', signed_url);
     formData.append('api_token', token);
 
     const auddRes = await fetch('https://api.audd.io/', {
@@ -37,7 +35,9 @@ export default async function(req) {
       body: formData,
       signal: AbortSignal.timeout(20000),
     });
-    const auddData = await auddRes.json().catch(() => ({}));
+    const auddText = await auddRes.text();
+    console.log('AudD response status:', auddRes.status, 'body:', auddText);
+    const auddData = JSON.parse(auddText);
 
     if (auddData.status === 'success' && auddData.result) {
       return Response.json({
@@ -45,6 +45,12 @@ export default async function(req) {
         title: auddData.result.title || '',
         artist: auddData.result.artist || '',
       });
+    }
+
+    // AudD APIエラーの詳細を返す
+    if (auddData.status === 'error') {
+      const msg = auddData.error?.error_message || auddData.error?.error_code || 'AudD API error';
+      return Response.json({ status: 'error', message: msg });
     }
 
     // 認識できなかった場合
