@@ -16,7 +16,8 @@
 
 import { base44 } from "@/api/base44Client";
 
-const CLIP_DURATION_MS = 10000;
+const CLIP_DURATION_MS = 15000;
+const RECOGNITION_INTERVAL_MS = 8000;
 
 let mediaStream = null;
 let isRunning = false;
@@ -75,6 +76,8 @@ async function recognitionLoop() {
       const result = await recognizeClip(blob);
       if (!isRunning) break;
       if (resultCallback) resultCallback(result);
+      // 認識成功後に待機してリクエスト間隔を空ける
+      await new Promise((r) => setTimeout(r, RECOGNITION_INTERVAL_MS));
     } catch (e) {
       if (!isRunning) break;
       const msg = e.message || "認識エラーが発生しました";
