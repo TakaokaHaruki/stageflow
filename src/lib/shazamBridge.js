@@ -1,28 +1,29 @@
 /**
- * 曲認識ブラウザブリッジ
+ * 曲認識ブラウザブリッジ（手動1ショット方式）
  *
- * ブラウザのWeb Audio APIでマイク音声を録音し、Crewlyバックエンド関数
- * recognizeSong 経由でAudD APIによる曲認識を行う。
- * ネイティブアプリ不要でHTTPS環境のブラウザ上で動作する。
+ * ブラウザのWeb Audio APIでマイク音声を一定時間録音し、Crewlyバックエンド関数
+ * recognizeSong 経由でAudD APIによる曲認識を1回だけ行う。
+ * 自動ループは行わず、1回の録音→判定で終了する。再認識は呼び出し元で再度開始する。
  *
  * 認識結果は onShazamResult で登録したコールバックへ以下の形状で渡される:
- *   { status: "started" }
- *   { status: "stopped" }
- *   { status: "matched", title: string, artist: string }
- *   { status: "notfound" }
- *   { status: "permission_denied" }
- *   { status: "error", message: string }
+ *   { status: "started" }              録音開始
+ *   { status: "recognizing" }           録音終了・判定送信中
+ *   { status: "matched", title, artist } 認識成功
+ *   { status: "notfound" }              認識できず
+ *   { status: "stopped" }               ユーザーによる停止
+ *   { status: "permission_denied" }     マイク権限拒否
+ *   { status: "error", message }        エラー
  */
 
 import { base44 } from "@/api/base44Client";
 
 const CLIP_DURATION_MS = 15000;
-const RECOGNITION_INTERVAL_MS = 8000;
 
 let mediaStream = null;
 let isRunning = false;
 let resultCallback = null;
 let stopTimeoutId = null;
+let activeRecorder = null;
 
 /** ブラウザベースの曲認識が利用可能か（HTTPS + マイクAPI対応） */
 export function isShazamKitAvailable() {
@@ -45,13 +46,18 @@ function recordClip(durationMs) {
     const recorder = mimeType
       ? new MediaRecorder(mediaStream, { mimeType })
       : new MediaRecorder(mediaStream);
+    activeRecorder = recorder;
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) chunks.push(e.data);
     };
     recorder.onstop = () => {
+      activeRecorder = null;
       resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
     };
-    recorder.onerror = () => reject(new Error("RECORDING_ERROR"));
+    recorder.onerror = () => {
+      activeRecorder = null;
+      reject(new Error("RECORDING_ERROR"));
+    };
     recorder.start();
     stopTimeoutId = setTimeout(() => {
       if (recorder.state !== "inactive") recorder.stop();
@@ -67,40 +73,29 @@ async function recognizeClip(blob) {
   return res.data;
 }
 
-/** 録音→認識のループ */
-async function recognitionLoop() {
-  while (isRunning) {
+/** マイクストリームとレコーダーを解放する（isRunningには触らない） */
+function releaseStream() {
+  if (stopTimeoutId) {
+    clearTimeout(stopTimeoutId);
+    stopTimeoutId = null;
+  }
+  if (activeRecorder && activeRecorder.state !== "inactive") {
     try {
-      const blob = await recordClip(CLIP_DURATION_MS);
-      if (!isRunning) break;
-      const result = await recognizeClip(blob);
-      if (!isRunning) break;
-      if (resultCallback) resultCallback(result);
-      // 認識成功後に待機してリクエスト間隔を空ける
-      await new Promise((r) => setTimeout(r, RECOGNITION_INTERVAL_MS));
+      activeRecorder.stop();
     } catch (e) {
-      if (!isRunning) break;
-      const msg = e.message || "認識エラーが発生しました";
-      if (resultCallback) {
-        resultCallback({ status: "error", message: msg });
-      }
-      // 上限到達・認証失敗など再試行不可能なエラーはループを停止（error状態を保持）
-      if (/limit|authorization|quota|auth/i.test(msg)) {
-        isRunning = false;
-        if (mediaStream) {
-          mediaStream.getTracks().forEach((t) => t.stop());
-          mediaStream = null;
-        }
-        break;
-      }
-      // それ以外のエラーは少し待ってから再試行
-      await new Promise((r) => setTimeout(r, 2000));
+      // noop
     }
+  }
+  activeRecorder = null;
+  if (mediaStream) {
+    mediaStream.getTracks().forEach((t) => t.stop());
+    mediaStream = null;
   }
 }
 
 /**
- * 曲認識を開始する。
+ * 曲認識を1回だけ実行する（録音→判定→終了）。
+ * 完了後は自動で停止し、再認識には再度呼び出す必要がある。
  * @returns {Promise<void>}
  */
 export function startShazamRecognition() {
@@ -109,15 +104,41 @@ export function startShazamRecognition() {
       reject(new Error("SHAZAMKIT_UNAVAILABLE"));
       return;
     }
+    if (isRunning) {
+      resolve();
+      return;
+    }
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       isRunning = true;
       if (resultCallback) resultCallback({ status: "started" });
-      recognitionLoop();
+
+      // 1回だけ録音
+      const blob = await recordClip(CLIP_DURATION_MS);
+      // 録音完了後すぐマイクを解放
+      releaseStream();
+      // 録音中に停止された場合はここで終了
+      if (!isRunning) {
+        resolve();
+        return;
+      }
+      if (resultCallback) resultCallback({ status: "recognizing" });
+
+      // 1回だけ判定
+      const result = await recognizeClip(blob);
+      const aborted = !isRunning;
+      isRunning = false;
+      if (!aborted && resultCallback) resultCallback(result);
       resolve();
     } catch (e) {
+      releaseStream();
+      isRunning = false;
       if (e && e.name === "NotAllowedError") {
         if (resultCallback) resultCallback({ status: "permission_denied" });
+      } else {
+        if (resultCallback) {
+          resultCallback({ status: "error", message: e.message || "認識エラーが発生しました" });
+        }
       }
       reject(e);
     }
@@ -125,20 +146,13 @@ export function startShazamRecognition() {
 }
 
 /**
- * 曲認識を停止する。
+ * 認識を停止する（録音中・判定中にユーザーが中断した場合）。
  * @returns {Promise<void>}
  */
 export function stopShazamRecognition() {
   return new Promise((resolve) => {
     isRunning = false;
-    if (stopTimeoutId) {
-      clearTimeout(stopTimeoutId);
-      stopTimeoutId = null;
-    }
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((t) => t.stop());
-      mediaStream = null;
-    }
+    releaseStream();
     if (resultCallback) resultCallback({ status: "stopped" });
     resolve();
   });

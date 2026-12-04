@@ -70,6 +70,10 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
           setStatus("listening");
           setListening(true);
           break;
+        case "recognizing":
+          setStatus("recognizing");
+          setListening(true);
+          break;
         case "stopped":
           setStatus("idle");
           setListening(false);
@@ -79,6 +83,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
           setRecognizedTitle(result.title || "");
           setRecognizedArtist(result.artist || "");
           setStatus("matched");
+          setListening(false);
           {
             const matched = matchAgainstSetlist(result.title);
             if (matched) {
@@ -97,6 +102,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
           break;
         case "notfound":
           setStatus("notfound");
+          setListening(false);
           setCurrentItemId(null);
           matchedRef.current = null;
           break;
@@ -146,9 +152,11 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
     unsubscribeRef.current = onShazamResult(handleResult);
     startShazamRecognition()
       .then(() => {
-        // "started" ステータスはネイティブからのコールバックで設定される
+        // 結果はコールバック経由で反映される（started → recognizing → matched/notfound/error）
       })
-      .catch(() => {
+      .catch((e) => {
+        if (e && e.name === "NotAllowedError") return;
+        if (e && e.message === "SHAZAMKIT_UNAVAILABLE") return;
         setStatus("error");
         setLastError("認識の開始に失敗しました");
       });
@@ -168,6 +176,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
     idle: { icon: Mic, label: "曲追いを開始", tone: "neutral" },
     starting: { icon: Loader2, label: "認識を開始中…", tone: "active" },
     listening: { icon: Radio, label: "認識中", tone: "active" },
+    recognizing: { icon: Loader2, label: "判定中…", tone: "active" },
     matched: isMatchedToSetlist
       ? { icon: CheckCircle2, label: "現在曲を特定", tone: "success" }
       : { icon: Music2, label: "未照合（セットリスト外）", tone: "warn" },
@@ -179,7 +188,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
 
   const meta = statusMeta[status] || statusMeta.idle;
   const Icon = meta.icon;
-  const isSpinning = status === "starting" || (status === "listening" && !isMatchedToSetlist);
+  const isSpinning = status === "starting" || status === "recognizing" || (status === "listening" && !isMatchedToSetlist);
 
   const toneStyles = {
     neutral: "border-border bg-card text-muted-foreground",
@@ -212,8 +221,8 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
         </div>
       </div>
 
-      {/* 認識中の波形表示 */}
-      {status === "listening" && (
+      {/* 録音中・判定中の表示 */}
+      {(status === "listening" || status === "recognizing") && (
         <div className="mt-2 flex items-center gap-1.5">
           <div className="flex items-end gap-0.5 h-4">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -228,7 +237,9 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
               />
             ))}
           </div>
-          <span className="text-xs text-muted-foreground">マイク音声を解析中…</span>
+          <span className="text-xs text-muted-foreground">
+            {status === "recognizing" ? "録音音声を判定中…" : "マイク音声を録音中…"}
+          </span>
         </div>
       )}
 
@@ -260,7 +271,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
       {/* 未照合 */}
       {status === "matched" && !isMatchedToSetlist && (
         <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">
-          セットリストに該当する曲が見つかりません。認識を継続します。
+          セットリストに該当する曲が見つかりません。再度ボタンを押して認識してください。
         </p>
       )}
 
