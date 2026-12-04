@@ -23,6 +23,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
   const [currentItemId, setCurrentItemId] = useState(null);
   const [lastError, setLastError] = useState("");
   const [provider, setProvider] = useState("shazam");
+  const [audioUrl, setAudioUrl] = useState(null);
   const unsubscribeRef = useRef(null);
   const matchedRef = useRef(null);
 
@@ -70,6 +71,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
         case "started":
           setStatus("listening");
           setListening(true);
+          setAudioUrl(null);
           break;
         case "recognizing":
           setStatus("recognizing");
@@ -85,6 +87,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
           setRecognizedArtist(result.artist || "");
           setStatus("matched");
           setListening(false);
+          setAudioUrl(result.audio_url || null);
           {
             const matched = matchAgainstSetlist(result.title);
             if (matched) {
@@ -106,6 +109,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
           setListening(false);
           setCurrentItemId(null);
           matchedRef.current = null;
+          setAudioUrl(result.audio_url || null);
           break;
         case "permission_denied":
           setStatus("permission_denied");
@@ -117,6 +121,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
           setLastError(result.message || "認識エラーが発生しました");
           setListening(false);
           setCurrentItemId(null);
+          setAudioUrl(result.audio_url || null);
           break;
       }
     },
@@ -322,6 +327,16 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
       {/* エラー */}
       {status === "error" && (
         <p className="mt-1.5 text-xs text-destructive">{lastError}</p>
+      )}
+
+      {/* 送出音声の再生 */}
+      {audioUrl && (status === "matched" || status === "notfound" || status === "error") && (
+        <div className="mt-2 rounded-lg bg-card/60 p-2 border border-border/60">
+          <p className="text-xs text-muted-foreground mb-1">
+            送出した音声（{provider === "audd" ? "AudD" : "ShazamAPI"}）
+          </p>
+          <audio controls src={audioUrl} className="w-full" style={{ height: 36 }} />
+        </div>
       )}
 
       {/* 非対応 */}

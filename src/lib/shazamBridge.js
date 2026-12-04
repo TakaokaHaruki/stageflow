@@ -24,6 +24,7 @@ let isRunning = false;
 let resultCallback = null;
 let stopTimeoutId = null;
 let activeRecorder = null;
+let lastRecordingUrl = null;
 
 /** ブラウザベースの曲認識が利用可能か（HTTPS + マイクAPI対応） */
 export function isShazamKitAvailable() {
@@ -124,13 +125,16 @@ export function startShazamRecognition(options = {}) {
         resolve();
         return;
       }
+      // 送出音声を再生可能なURLとして保持
+      if (lastRecordingUrl) URL.revokeObjectURL(lastRecordingUrl);
+      lastRecordingUrl = URL.createObjectURL(blob);
       if (resultCallback) resultCallback({ status: "recognizing" });
 
       // 1回だけ判定
       const result = await recognizeClip(blob, provider);
       const aborted = !isRunning;
       isRunning = false;
-      if (!aborted && resultCallback) resultCallback(result);
+      if (!aborted && resultCallback) resultCallback({ ...result, audio_url: lastRecordingUrl });
       resolve();
     } catch (e) {
       releaseStream();
@@ -139,7 +143,7 @@ export function startShazamRecognition(options = {}) {
         if (resultCallback) resultCallback({ status: "permission_denied" });
       } else {
         if (resultCallback) {
-          resultCallback({ status: "error", message: e.message || "認識エラーが発生しました" });
+          resultCallback({ status: "error", message: e.message || "認識エラーが発生しました", audio_url: lastRecordingUrl });
         }
       }
       reject(e);
@@ -158,6 +162,14 @@ export function stopShazamRecognition() {
     if (resultCallback) resultCallback({ status: "stopped" });
     resolve();
   });
+}
+
+/**
+ * 最後に録音した音声の再生用URLを取得する（再生確認用）。
+ * @returns {string|null}
+ */
+export function getLastRecordingUrl() {
+  return lastRecordingUrl;
 }
 
 /**
