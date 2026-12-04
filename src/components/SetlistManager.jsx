@@ -1,8 +1,9 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { ListMusic, Plus, Trash2, Pencil, Check, X, Loader2 } from "lucide-react";
 import SectionHeader from "@/components/SectionHeader";
+import SetlistTracker from "@/components/SetlistTracker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useUserRole } from "@/hooks/useUserRole";
@@ -20,6 +21,7 @@ export default function SetlistManager({ eventId, isLocked = false }) {
   const [form, setForm] = useState({ track_label: "", song_name: "", notes: "" });
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({ track_label: "", song_name: "", notes: "" });
+  const [currentTrackId, setCurrentTrackId] = useState(null);
 
   // セットリスト項目取得（イベントIDで絞り込み）
   const { data: items = [], isLoading } = useQuery({
@@ -102,6 +104,17 @@ export default function SetlistManager({ eventId, isLocked = false }) {
     onError: () => toast.error("削除に失敗しました"),
   });
 
+  // ShazamKit認識でセットリスト内項目に一致した場合、自動チェックする
+  const handleAutoMatch = useCallback(
+    (matchedItem) => {
+      if (matchedItem.is_checked) return; // 既にチェック済みならスキップ
+      toggleCheckMutation.mutate({ id: matchedItem.id, checked: true });
+    },
+    // toggleCheckMutationは安定参照でないため除外
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   const startEdit = (item) => {
     setEditingId(item.id);
     setEditForm({
@@ -129,6 +142,15 @@ export default function SetlistManager({ eventId, isLocked = false }) {
   return (
     <div className="p-3 sm:p-4 max-w-3xl mx-auto">
       <SectionHeader icon={ListMusic} title="セットリスト" description="曲追い進行管理" />
+
+      {/* ShazamKit自動曲追い */}
+      {editable && (
+        <SetlistTracker
+          items={items}
+          onMatch={handleAutoMatch}
+          onCurrentChange={setCurrentTrackId}
+        />
+      )}
 
       {editable && (
         <div className="mb-3 rounded-xl border border-border bg-card p-3 shadow-card">
@@ -202,8 +224,12 @@ export default function SetlistManager({ eventId, isLocked = false }) {
           {items.map((item) => (
             <div
               key={item.id}
-              className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
-                item.is_checked ? "border-primary/30 bg-primary/5" : "border-border bg-card"
+              className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 transition-all ${
+                currentTrackId === item.id
+                  ? "border-primary bg-primary/10 ring-2 ring-primary/30"
+                  : item.is_checked
+                  ? "border-primary/30 bg-primary/5"
+                  : "border-border bg-card"
               }`}
             >
               <button
@@ -258,15 +284,28 @@ export default function SetlistManager({ eventId, isLocked = false }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${
-                        item.is_checked ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
+                        currentTrackId === item.id
+                          ? "bg-primary text-primary-foreground"
+                          : item.is_checked
+                          ? "bg-primary/15 text-primary"
+                          : "bg-muted text-muted-foreground"
                       }`}>
                         {item.track_label || "－"}
                       </span>
                       <span className={`truncate text-sm font-medium ${
-                        item.is_checked ? "text-muted-foreground line-through" : "text-foreground"
+                        currentTrackId === item.id
+                          ? "text-primary"
+                          : item.is_checked
+                          ? "text-muted-foreground line-through"
+                          : "text-foreground"
                       }`}>
                         {item.song_name}
                       </span>
+                      {currentTrackId === item.id && (
+                        <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                          現在曲
+                        </span>
+                      )}
                     </div>
                     {item.notes && <p className="mt-0.5 text-xs text-muted-foreground">{item.notes}</p>}
                   </div>
