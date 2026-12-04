@@ -87,9 +87,60 @@ function recordClip(durationMs) {
   });
 }
 
-/** 録音した音声をアップロードし、バックエンド関数で認識する */
+/** WebM/Opus録音をWAV(16bit PCM モノラル)に変換する（認識APIの対応フォーマット） */
+async function convertToWav(blob) {
+  try {
+    const arrayBuffer = await blob.arrayBuffer();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return blob;
+    const ctx = new AudioCtx();
+    try {
+      const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
+      const samples = audioBuffer.getChannelData(0);
+      const sampleRate = audioBuffer.sampleRate;
+      const numChannels = 1;
+      const bitDepth = 16;
+      const dataLength = samples.length * numChannels * (bitDepth / 8);
+      const buffer = new ArrayBuffer(44 + dataLength);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + dataLength, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * (bitDepth / 8), true);
+      view.setUint16(32, numChannels * (bitDepth / 8), true);
+      view.setUint16(34, bitDepth, true);
+      writeStr(36, "data");
+      view.setUint32(40, dataLength, true);
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+      return new Blob([view], { type: "audio/wav" });
+    } finally {
+      ctx.close();
+    }
+  } catch (e) {
+    return blob;
+  }
+}
+
+/** 録音した音声をWAVに変換してアップロードし、バックエンド関数で認識する */
 async function recognizeClip(blob, provider) {
-  const file = new File([blob], "clip.webm", { type: blob.type || "audio/webm" });
+  const wavBlob = await convertToWav(blob);
+  const isWav = wavBlob.type === "audio/wav";
+  const file = new File([wavBlob], isWav ? "clip.wav" : "clip.webm", {
+    type: isWav ? "audio/wav" : blob.type || "audio/webm",
+  });
   const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
   const fnName = provider === "audd" ? "recognizeSongAudd" : "recognizeSong";
   const res = await base44.functions.invoke(fnName, { file_uri });
