@@ -1,0 +1,83 @@
+{
+  "name": "SetlistItem",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "description": "\u30a4\u30d9\u30f3\u30c8ID"
+    },
+    "track_label": {
+      "type": "string",
+      "description": "\u66f2\u756a\u53f7\u30e9\u30d9\u30eb\uff08\u4f8b: M1, M2, EN1\uff09",
+      "default": ""
+    },
+    "song_name": {
+      "type": "string",
+      "description": "\u66f2\u540d"
+    },
+    "notes": {
+      "type": "string",
+      "description": "\u5099\u8003",
+      "default": ""
+    },
+    "is_checked": {
+      "type": "boolean",
+      "description": "\u9032\u884c\u30c1\u30a7\u30c3\u30af\u6e08\u307f\u30d5\u30e9\u30b0",
+      "default": false
+    },
+    "order": {
+      "type": "number",
+      "description": "\u8868\u793a\u9806",
+      "default": 0
+    }
+  },
+  "required": [
+    "event_id",
+    "song_name"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "chief"
+          }
+        }
+      ]
+    },
+    "read": true,
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "chief"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "chief"
+          }
+        }
+      ]
+    }
+  }
+}

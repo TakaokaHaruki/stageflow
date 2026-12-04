@@ -27,6 +27,7 @@ import ResetPassword from "./pages/ResetPassword";
 import DeviceActivate from "./pages/DeviceActivate";
 import ManagementSettings from "./pages/ManagementSettings";
 import StaffSearch from "./pages/StaffSearch";
+import Setlist from "./pages/Setlist";
 import Concerts from "./pages/Concerts";
 import AccessInsights from "./pages/AccessInsights";
 import AccessLogTracker from "./components/AccessLogTracker";
@@ -78,6 +79,7 @@ const AuthenticatedApp = () => {
           <Route path="/concerts" element={<Concerts />} />
           <Route path="/management" element={<ManagementSettings />} />
           <Route path="/staff-search" element={<StaffSearch />} />
+          <Route path="/setlist" element={<Setlist />} />
           {/* 管理者専用ページ */}
           <Route element={<AdminRoute />}>
             <Route path="/access-insights" element={<AccessInsights />} />
