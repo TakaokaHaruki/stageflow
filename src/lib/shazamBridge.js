@@ -60,7 +60,8 @@ function recordClip(durationMs) {
 
 /** 録音した音声をアップロードし、バックエンド関数で認識する */
 async function recognizeClip(blob) {
-  const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: blob });
+  const file = new File([blob], "clip.webm", { type: blob.type || "audio/webm" });
+  const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
   const res = await base44.functions.invoke("recognizeSong", { file_uri });
   return res.data;
 }
