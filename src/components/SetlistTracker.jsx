@@ -22,6 +22,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
   const [recognizedArtist, setRecognizedArtist] = useState("");
   const [currentItemId, setCurrentItemId] = useState(null);
   const [lastError, setLastError] = useState("");
+  const [provider, setProvider] = useState("shazam");
   const unsubscribeRef = useRef(null);
   const matchedRef = useRef(null);
 
@@ -150,7 +151,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
     setLastError("");
     if (unsubscribeRef.current) unsubscribeRef.current();
     unsubscribeRef.current = onShazamResult(handleResult);
-    startShazamRecognition()
+    startShazamRecognition({ provider })
       .then(() => {
         // 結果はコールバック経由で反映される（started → recognizing → matched/notfound/error）
       })
@@ -220,6 +221,35 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
           )}
         </div>
       </div>
+
+      {/* 認識API切り替え */}
+      {!listening && status !== "starting" && status !== "recognizing" && (
+        <div className="mt-2 flex items-center gap-1">
+          <span className="text-xs text-muted-foreground mr-1">API:</span>
+          <button
+            type="button"
+            onClick={() => setProvider("shazam")}
+            className={`h-8 px-3 text-xs font-semibold rounded-md border transition-colors ${
+              provider === "shazam"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border hover:bg-accent"
+            }`}
+          >
+            ShazamAPI
+          </button>
+          <button
+            type="button"
+            onClick={() => setProvider("audd")}
+            className={`h-8 px-3 text-xs font-semibold rounded-md border transition-colors ${
+              provider === "audd"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border hover:bg-accent"
+            }`}
+          >
+            AudD
+          </button>
+        </div>
+      )}
 
       {/* 録音中・判定中の表示 */}
       {(status === "listening" || status === "recognizing") && (

@@ -66,10 +66,11 @@ function recordClip(durationMs) {
 }
 
 /** 録音した音声をアップロードし、バックエンド関数で認識する */
-async function recognizeClip(blob) {
+async function recognizeClip(blob, provider) {
   const file = new File([blob], "clip.webm", { type: blob.type || "audio/webm" });
   const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
-  const res = await base44.functions.invoke("recognizeSong", { file_uri });
+  const fnName = provider === "audd" ? "recognizeSongAudd" : "recognizeSong";
+  const res = await base44.functions.invoke(fnName, { file_uri });
   return res.data;
 }
 
@@ -98,8 +99,9 @@ function releaseStream() {
  * 完了後は自動で停止し、再認識には再度呼び出す必要がある。
  * @returns {Promise<void>}
  */
-export function startShazamRecognition() {
+export function startShazamRecognition(options = {}) {
   return new Promise(async (resolve, reject) => {
+    const provider = options.provider === "audd" ? "audd" : "shazam";
     if (!isShazamKitAvailable()) {
       reject(new Error("SHAZAMKIT_UNAVAILABLE"));
       return;
@@ -125,7 +127,7 @@ export function startShazamRecognition() {
       if (resultCallback) resultCallback({ status: "recognizing" });
 
       // 1回だけ判定
-      const result = await recognizeClip(blob);
+      const result = await recognizeClip(blob, provider);
       const aborted = !isRunning;
       isRunning = false;
       if (!aborted && resultCallback) resultCallback(result);
