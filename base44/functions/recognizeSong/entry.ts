@@ -30,7 +30,7 @@ export default async function(req) {
     const accessKey = (secrets.get('ACR_CLOUD_ACCESS_KEY') || '').trim();
     const accessSecret = (secrets.get('ACR_CLOUD_ACCESS_SECRET') || '').trim();
     const rawHost = (secrets.get('ACR_CLOUD_HOST') || 'identify-eu-west-1.acrcloud.com').trim();
-    const host = rawHost.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    const host = rawHost.replace(/^https?:\/\//, '').split('/')[0];
     if (!accessKey || !accessSecret) {
       return Response.json({ status: 'error', message: 'ACR_CLOUD_ACCESS_KEY or ACR_CLOUD_ACCESS_SECRET not configured' }, { status: 500 });
     }
@@ -82,7 +82,6 @@ export default async function(req) {
       signal: AbortSignal.timeout(20000),
     });
     const acrText = await acrRes.text();
-    console.log('ACRCloud response status:', acrRes.status, 'body:', acrText);
     const acrData = JSON.parse(acrText);
 
     if (acrData.status && acrData.status.code === 0 && acrData.metadata?.music?.length) {
