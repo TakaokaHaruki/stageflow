@@ -23,32 +23,23 @@ export default async function(req) {
       return Response.json({ status: 'error', message: 'AUDD_TOKEN not configured' }, { status: 500 });
     }
 
-    // プライベートファイルの署名URLを取得
+    // プライベートファイルの署名URLを取得（AudDが直接取得できる公開HTTPS URL）
     const { signed_url } = await base44.asServiceRole.integrations.Core.CreateFileSignedUrl({
       file_uri,
       expires_in: 600,
     });
     if (!signed_url) return Response.json({ status: 'error', message: 'Failed to sign audio URL' }, { status: 500 });
 
-    // 署名URLから音声バイナリを取得
-    const audioRes = await fetch(signed_url, { signal: AbortSignal.timeout(20000) });
-    if (!audioRes.ok) {
-      return Response.json({ status: 'error', message: `Failed to fetch audio: ${audioRes.status}` }, { status: 500 });
-    }
-    const audioBuf = await audioRes.arrayBuffer();
-    if (audioBuf.byteLength === 0) {
-      return Response.json({ status: 'error', message: 'Audio sample is empty' }, { status: 400 });
-    }
-
-    // multipart/form-data を構築してAudDへPOST
-    const formData = new FormData();
-    formData.append('api_token', apiToken);
-    formData.append('audio', new Blob([audioBuf], { type: 'audio/webm' }), 'clip.webm');
-    formData.append('return', 'apple_music,spotify');
+    // URLパラメータ方式でAudDへ認識依頼
+    const params = new URLSearchParams();
+    params.append('api_token', apiToken);
+    params.append('url', signed_url);
+    params.append('return', 'apple_music,spotify');
 
     const auddRes = await fetch(AUDD_ENDPOINT, {
       method: 'POST',
-      body: formData,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
       signal: AbortSignal.timeout(30000),
     });
     const auddText = await auddRes.text();
