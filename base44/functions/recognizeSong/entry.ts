@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
+import { createHmac } from 'node:crypto';
 
 /**
  * ブラウザで録音した音声をACRCloud Identification APIで曲認識する。
@@ -13,20 +14,8 @@ const ACR_DATA_TYPE = 'audio';
 const ACR_SIGNATURE_VERSION = '1';
 
 /** HMAC-SHA1 を計算して base64 エンコードした署名を返す */
-async function computeSignature(accessSecret: string, stringToSign: string): Promise<string> {
-  const enc = new TextEncoder();
-  const cryptoKey = await crypto.subtle.importKey(
-    'raw',
-    enc.encode(accessSecret),
-    { name: 'HMAC', hash: 'SHA-1' },
-    false,
-    ['sign']
-  );
-  const sigBuf = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(stringToSign));
-  const bytes = new Uint8Array(sigBuf);
-  let binary = '';
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary);
+function computeSignature(accessSecret: string, stringToSign: string): string {
+  return createHmac('sha1', accessSecret).update(stringToSign, 'utf8').digest('base64');
 }
 
 export default async function(req) {
@@ -38,9 +27,10 @@ export default async function(req) {
     const { file_uri } = await req.json().catch(() => ({}));
     if (!file_uri) return Response.json({ error: 'file_uri is required' }, { status: 400 });
 
-    const accessKey = secrets.get('ACR_CLOUD_ACCESS_KEY');
-    const accessSecret = secrets.get('ACR_CLOUD_ACCESS_SECRET');
-    const host = secrets.get('ACR_CLOUD_HOST') || 'identify-eu-west-1.acrcloud.com';
+    const accessKey = (secrets.get('ACR_CLOUD_ACCESS_KEY') || '').trim();
+    const accessSecret = (secrets.get('ACR_CLOUD_ACCESS_SECRET') || '').trim();
+    const rawHost = (secrets.get('ACR_CLOUD_HOST') || 'identify-eu-west-1.acrcloud.com').trim();
+    const host = rawHost.replace(/^https?:\/\//, '').replace(/\/+$/, '');
     if (!accessKey || !accessSecret) {
       return Response.json({ status: 'error', message: 'ACR_CLOUD_ACCESS_KEY or ACR_CLOUD_ACCESS_SECRET not configured' }, { status: 500 });
     }
@@ -64,7 +54,7 @@ export default async function(req) {
     }
 
     // ACRCloud署名を計算
-    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const timestamp = (Date.now() / 1000).toString();
     const stringToSign = [
       ACR_HTTP_METHOD,
       ACR_HTTP_URI,
@@ -73,7 +63,7 @@ export default async function(req) {
       ACR_SIGNATURE_VERSION,
       timestamp,
     ].join('\n');
-    const signature = await computeSignature(accessSecret, stringToSign);
+    const signature = computeSignature(accessSecret, stringToSign);
 
     // multipart/form-data を構築してACRCloudへPOST
     const formData = new FormData();
