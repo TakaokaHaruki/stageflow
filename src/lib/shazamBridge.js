@@ -77,10 +77,20 @@ async function recognitionLoop() {
       if (resultCallback) resultCallback(result);
     } catch (e) {
       if (!isRunning) break;
+      const msg = e.message || "認識エラーが発生しました";
       if (resultCallback) {
-        resultCallback({ status: "error", message: e.message || "認識エラーが発生しました" });
+        resultCallback({ status: "error", message: msg });
       }
-      // エラー後は少し待ってから再試行
+      // 上限到達・認証失敗など再試行不可能なエラーはループを停止（error状態を保持）
+      if (/limit|authorization|quota|auth/i.test(msg)) {
+        isRunning = false;
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          mediaStream = null;
+        }
+        break;
+      }
+      // それ以外のエラーは少し待ってから再試行
       await new Promise((r) => setTimeout(r, 2000));
     }
   }
