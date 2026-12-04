@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { User, LogOut, Users, ClipboardList, Bell, Settings, LogIn, ShieldCheck, FileText, Monitor, LayoutTemplate, RefreshCw, CalendarX2, Tag, QrCode, Phone, KeyRound, Paperclip, HelpCircle, Database, Lock, NotebookPen, MapPin } from "lucide-react";
+import { User, LogOut, Users, ClipboardList, Bell, Settings, LogIn, ShieldCheck, FileText, Monitor, LayoutTemplate, RefreshCw, CalendarX2, Tag, QrCode, Phone, KeyRound, Paperclip, HelpCircle, Database, Lock, NotebookPen, MapPin, ListMusic } from "lucide-react";
 import BackButton from "@/components/BackButton";
 import { motion, AnimatePresence } from "framer-motion";
 import StaffManagement from "@/components/StaffManagement";
@@ -36,6 +36,7 @@ import TagManagement from "@/components/TagManagement";
 import EmergencyContactManager from "@/components/EmergencyContactManager";
 import SharedFileManager from "@/components/SharedFileManager";
 import MeetingSheetManager from "@/components/MeetingSheetManager";
+import SetlistManager from "@/components/SetlistManager";
 import EventRecordManager from "@/components/records/EventRecordManager";
 import { isEventLocked, isPastEventLocked } from "@/lib/eventLock";
 import { useEditingPresence } from "@/hooks/useEditingPresence";
@@ -210,6 +211,7 @@ export default function EventDetail() {
     { id: "dragdrop", label: "配置表", icon: ClipboardList },
     { id: "position_map", label: "配置表マップ", icon: MapPin },
     { id: "records", label: "イベント記録", icon: NotebookPen },
+    { id: "setlist", label: "セットリスト", icon: ListMusic },
     { id: "seating_map", label: "客席配置図", icon: LayoutTemplate },
     ...(isPrivileged ? [{ id: "files", label: "配布資料", icon: Paperclip }] : []),
     ...(isPrivileged ? [{ id: "meeting_sheet", label: "ミーティング用紙", icon: FileText }] : []),
@@ -381,6 +383,7 @@ export default function EventDetail() {
             {activeTab === "records" && (
               <EventRecordManager eventId={eventId} eventName={event.name} eventDate={event.date} isLocked={editLocked} />
             )}
+            {activeTab === "setlist" && <SetlistManager eventId={eventId} isLocked={editLocked} />}
             {activeTab === "admin" && (
               <AdminSettings
                 eventId={eventId}

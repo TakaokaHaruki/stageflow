@@ -1,4 +1,4 @@
-import { Home, CalendarDays, Settings, ShieldCheck, UserCircle, BarChart3, Users, NotebookPen, ListMusic } from "lucide-react";
+import { Home, CalendarDays, Settings, ShieldCheck, UserCircle, BarChart3, Users, NotebookPen } from "lucide-react";
 
 /**
  * 新タブ構成の共通ナビ定義。
@@ -13,7 +13,6 @@ export function getNavItems({ isAdmin = false, canEdit = false } = {}) {
       ? [
           { id: "management", label: "管理設定", short: "管理設定", icon: Settings, path: "/management", description: "ポジション・プリセット・会場・バックアップなどのアプリ共通設定" },
           { id: "staff-search", label: "スタッフ分析", short: "スタッフ", icon: Users, path: "/staff-search", description: "スタッフ名で全イベントを横断検索し配置傾向を分析" },
-          { id: "setlist", label: "セトリリスト", short: "セトリ", icon: ListMusic, path: "/setlist", description: "公演のセトリ管理と曲追い進行チェック" },
         ]
       : []),
     ...(isAdmin
