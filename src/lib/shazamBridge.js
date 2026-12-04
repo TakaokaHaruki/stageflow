@@ -1,98 +1,77 @@
 /**
- * ShazamKit ネイティブブリッジ
+ * 曲認識ネイティブブリッジ（Android WebView向け）
  *
- * iOSネイティブアプリのWKWebView内で動作し、window.webkit.messageHandlers.shazamKit
- * 経由でネイティブのShazamKit音声認識を制御する。
+ * AndroidネイティブアプリのWebView内で動作し、window.AndroidBridge
+ * 経由でネイティブ側の曲認識（ShazamKit代替のAndroid曲認識ライブラリ）を制御する。
  *
  * ============================================================
- * iOSネイティブ側の実装参考（Swift / ShazamKit）
+ * Androidネイティブ側の実装参考（Kotlin）
  * ============================================================
  *
- * 1) WKWebView にメッセージハンドラを登録:
+ * 1) WebView に JavaScript Interface を登録:
  *
- *   import ShazamKit
+ *   class ShazamBridge(private val webView: WebView) {
+ *       private var recognizer: SongRecognizer? = null
  *
- *   class ShazamKitBridge: NSObject, WKScriptMessageHandler {
- *       private var session: SHSession?
- *
- *       func userContentController(_ controller: WKUserContentController,
- *                                   didReceive message: WKScriptMessage) {
- *           guard message.name == "shazamKit" else { return }
- *           guard let body = message.body as? [String: Any],
- *                 let action = body["action"] as? String else { return }
- *           switch action {
- *           case "start":  startRecognition(in: controller)
- *           case "stop":   stopRecognition()
- *           default: break
+ *       @JavascriptInterface
+ *       fun startRecognition() {
+ *           // マイク権限を要求 (RECORD_AUDIO)
+ *           // 権限がない場合はコールバックで permission_denied を返す
+ *           if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+ *               != PackageManager.PERMISSION_GRANTED) {
+ *               emit(JSONObject().put("status", "permission_denied"))
+ *               return
+ *           }
+ *           val rec = SongRecognizer(applicationContext).also { recognizer = it }
+ *           emit(JSONObject().put("status", "started"))
+ *           rec.start { title, artist ->
+ *               val payload = JSONObject()
+ *                   .put("status", "matched")
+ *                   .put("title", title ?: "")
+ *                   .put("artist", artist ?: "")
+ *               emit(payload)
  *           }
  *       }
  *
- *       private func startRecognition(in controller: WKUserContentController) {
- *           // マイク権限要求 (Info.plist: NSMicrophoneUsageDescription)
- *           AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
- *               DispatchQueue.main.async {
- *                   guard let self = self else { return }
- *                   if !granted {
- *                       self.emit(controller, ["status": "permission_denied"])
- *                       return
- *                   }
- *                   let session = SHSession()
- *                   self.session = session
- *                   session.delegate = self
- *                   try? AVAudioSession.sharedInstance().setCategory(.record, mode: .default)
- *                   try? AVAudioSession.sharedInstance().setActive(true)
- *                   self.emit(controller, ["status": "started"])
- *                   self.startStreaming(to: session)
- *               }
+ *       @JavascriptInterface
+ *       fun stopRecognition() {
+ *           recognizer?.stop()
+ *           recognizer = null
+ *           emit(JSONObject().put("status", "stopped"))
+ *       }
+ *
+ *       private fun emit(payload: JSONObject) {
+ *           val json = payload.toString()
+ *           webView.post {
+ *               webView.evaluateJavascript(
+ *                   "window.shazamKitOnResult && window.shazamKitOnResult($json)", null
+ *               )
  *           }
  *       }
- *
- *       private func stopRecognition() {
- *           session = nil
- *           try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
- *       }
- *
- *       private func startStreaming(to session: SHSession) {
- *           // AVAudioEngine でマイク入力を ShazamKit に流す実装
- *           // 省略: SHAudioFrameProcessor を用いて PCM バッファを生成し session.match(buffer) を呼ぶ
- *       }
- *
- *       private func emit(_ controller: WKUserContentController, _ payload: [String: Any]) {
- *           let data = try? JSONSerialization.data(withJSONObject: payload)
- *           let json = data.flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
- *           let js = "window.shazamKitOnResult && window.shazamKitOnResult(\(json))"
- *           controller.evaluateJavaScript(js)
- *       }
  *   }
  *
- *   extension ShazamKitBridge: SHSessionDelegate {
- *       func session(_ session: SHSession,
- *                     didRecognize match: SHMatch) {
- *           let media = match.mediaItems.first
- *           // SHMediaItem は title / artist プロパティを持つ
- *           emit(..., ["status": "matched",
- *                       "title": media?.title ?? "",
- *                       "artist": media?.artist ?? ""])
- *       }
- *       // タイムアウト時は何もしない（次のサイクルで再認識）
- *   }
+ * 2) WebView 設定で登録:
+ *   webView.settings.javaScriptEnabled = true
+ *   webView.addJavascriptInterface(ShazamBridge(webView), "AndroidBridge")
  *
- * 2) WKWebView 設定で登録:
- *   webView.configuration.userContentController.add(shazamKitBridge, name: "shazamKit")
+ * 3) AndroidManifest.xml にマイク権限を追加:
+ *   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+ *
+ * 曲認識ライブラリの選択肢:
+ *   - ACRCloud / AudD などのサードパーティAPI
+ *   - ShazamKit は現状 iOS 専用のため、Androidでは代替サービスを利用する
+ *   - または SoundHound / Musicxmatch などのSDK
  *
  * ============================================================
  */
 
-/** ネイティブブリッジが利用可能か（iOS WebView内かどうか） */
+/** ネイティブブリッジが利用可能か（Android WebView内かどうか） */
 export function isShazamKitAvailable() {
-  return typeof window !== "undefined" &&
-    !!window.webkit &&
-    !!window.webkit.messageHandlers &&
-    !!window.webkit.messageHandlers.shazamKit;
+  return typeof window !== "undefined" && !!window.AndroidBridge;
 }
 
 /**
- * ShazamKit認識を開始する。
+ * 曲認識を開始する。
  * @returns {Promise<void>} ネイティブへ送信完了
  */
 export function startShazamRecognition() {
@@ -102,7 +81,7 @@ export function startShazamRecognition() {
       return;
     }
     try {
-      window.webkit.messageHandlers.shazamKit.postMessage({ action: "start" });
+      window.AndroidBridge.startRecognition();
       resolve();
     } catch (e) {
       reject(e);
@@ -111,7 +90,7 @@ export function startShazamRecognition() {
 }
 
 /**
- * ShazamKit認識を停止する。
+ * 曲認識を停止する。
  * @returns {Promise<void>}
  */
 export function stopShazamRecognition() {
@@ -121,7 +100,7 @@ export function stopShazamRecognition() {
       return;
     }
     try {
-      window.webkit.messageHandlers.shazamKit.postMessage({ action: "stop" });
+      window.AndroidBridge.stopRecognition();
       resolve();
     } catch (e) {
       reject(e);
