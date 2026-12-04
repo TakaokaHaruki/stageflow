@@ -10,7 +10,7 @@ import {
 
 /**
  * セットリスト曲追いトラッカー。
- * Androidネイティブの曲認識で継続認識し、認識曲をセットリストと照合する。
+ * ブラウザのマイク音声認識で継続認識し、認識曲をセットリストと照合する。
  *
  * @param {Array} items - セットリスト項目配列
  * @param {Function} onMatch - 認識曲がセットリスト内項目に一致したとき呼ばれる (matchedItem) => void
@@ -174,7 +174,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
     notfound: { icon: AlertCircle, label: "認識できません", tone: "warn" },
     permission_denied: { icon: AlertCircle, label: "マイク権限が必要", tone: "error" },
     error: { icon: AlertCircle, label: "エラー", tone: "error" },
-    unavailable: { icon: AlertCircle, label: "Androidアプリが必要", tone: "error" },
+    unavailable: { icon: AlertCircle, label: "マイク対応ブラウザが必要", tone: "error" },
   };
 
   const meta = statusMeta[status] || statusMeta.idle;
@@ -274,7 +274,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
       {/* 権限エラー */}
       {status === "permission_denied" && (
         <p className="mt-1.5 text-xs text-destructive">
-          マイクへのアクセスを許可してください。Androidの設定から許可できます。
+          マイクへのアクセスを許可してください。ブラウザの権限設定から許可できます。
         </p>
       )}
 
@@ -286,7 +286,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
       {/* 非対応 */}
       {status === "unavailable" && (
         <p className="mt-1.5 text-xs text-destructive">
-          この機能はAndroidアプリ内でのみ利用できます。ブラウザでは曲追いを開始できません。
+          マイク対応のブラウザ（HTTPS接続）が必要です。この環境では曲追いを開始できません。
         </p>
       )}
     </div>

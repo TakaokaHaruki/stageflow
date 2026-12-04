@@ -1,89 +1,110 @@
 /**
- * 曲認識ネイティブブリッジ（Android WebView向け）
+ * 曲認識ブラウザブリッジ
  *
- * AndroidネイティブアプリのWebView内で動作し、window.AndroidBridge
- * 経由でネイティブ側の曲認識（ShazamKit代替のAndroid曲認識ライブラリ）を制御する。
+ * ブラウザのWeb Audio APIでマイク音声を録音し、Crewlyバックエンド関数
+ * recognizeSong 経由でAudD APIによる曲認識を行う。
+ * ネイティブアプリ不要でHTTPS環境のブラウザ上で動作する。
  *
- * ============================================================
- * Androidネイティブ側の実装参考（Kotlin）
- * ============================================================
- *
- * 1) WebView に JavaScript Interface を登録:
- *
- *   class ShazamBridge(private val webView: WebView) {
- *       private var recognizer: SongRecognizer? = null
- *
- *       @JavascriptInterface
- *       fun startRecognition() {
- *           // マイク権限を要求 (RECORD_AUDIO)
- *           // 権限がない場合はコールバックで permission_denied を返す
- *           if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
- *               != PackageManager.PERMISSION_GRANTED) {
- *               emit(JSONObject().put("status", "permission_denied"))
- *               return
- *           }
- *           val rec = SongRecognizer(applicationContext).also { recognizer = it }
- *           emit(JSONObject().put("status", "started"))
- *           rec.start { title, artist ->
- *               val payload = JSONObject()
- *                   .put("status", "matched")
- *                   .put("title", title ?: "")
- *                   .put("artist", artist ?: "")
- *               emit(payload)
- *           }
- *       }
- *
- *       @JavascriptInterface
- *       fun stopRecognition() {
- *           recognizer?.stop()
- *           recognizer = null
- *           emit(JSONObject().put("status", "stopped"))
- *       }
- *
- *       private fun emit(payload: JSONObject) {
- *           val json = payload.toString()
- *           webView.post {
- *               webView.evaluateJavascript(
- *                   "window.shazamKitOnResult && window.shazamKitOnResult($json)", null
- *               )
- *           }
- *       }
- *   }
- *
- * 2) WebView 設定で登録:
- *   webView.settings.javaScriptEnabled = true
- *   webView.addJavascriptInterface(ShazamBridge(webView), "AndroidBridge")
- *
- * 3) AndroidManifest.xml にマイク権限を追加:
- *   <uses-permission android:name="android.permission.RECORD_AUDIO" />
- *
- * 曲認識ライブラリの選択肢:
- *   - ACRCloud / AudD などのサードパーティAPI
- *   - ShazamKit は現状 iOS 専用のため、Androidでは代替サービスを利用する
- *   - または SoundHound / Musicxmatch などのSDK
- *
- * ============================================================
+ * 認識結果は onShazamResult で登録したコールバックへ以下の形状で渡される:
+ *   { status: "started" }
+ *   { status: "stopped" }
+ *   { status: "matched", title: string, artist: string }
+ *   { status: "notfound" }
+ *   { status: "permission_denied" }
+ *   { status: "error", message: string }
  */
 
-/** ネイティブブリッジが利用可能か（Android WebView内かどうか） */
+import { base44 } from "@/api/base44Client";
+
+const CLIP_DURATION_MS = 5000;
+
+let mediaStream = null;
+let isRunning = false;
+let resultCallback = null;
+let stopTimeoutId = null;
+
+/** ブラウザベースの曲認識が利用可能か（HTTPS + マイクAPI対応） */
 export function isShazamKitAvailable() {
-  return typeof window !== "undefined" && !!window.AndroidBridge;
+  if (typeof window === "undefined" || !navigator.mediaDevices) return false;
+  if (typeof navigator.mediaDevices.getUserMedia !== "function") return false;
+  return window.location.protocol === "https:" || window.location.hostname === "localhost";
+}
+
+/** 指定ミリ秒の音声を録音してBlobを返す */
+function recordClip(durationMs) {
+  return new Promise((resolve, reject) => {
+    if (!mediaStream) {
+      reject(new Error("NO_STREAM"));
+      return;
+    }
+    const chunks = [];
+    const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+      ? "audio/webm"
+      : "";
+    const recorder = mimeType
+      ? new MediaRecorder(mediaStream, { mimeType })
+      : new MediaRecorder(mediaStream);
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = () => {
+      resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
+    };
+    recorder.onerror = () => reject(new Error("RECORDING_ERROR"));
+    recorder.start();
+    stopTimeoutId = setTimeout(() => {
+      if (recorder.state !== "inactive") recorder.stop();
+    }, durationMs);
+  });
+}
+
+/** 録音した音声をアップロードし、バックエンド関数で認識する */
+async function recognizeClip(blob) {
+  const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: blob });
+  const res = await base44.functions.invoke("recognizeSong", { file_uri });
+  return res.data;
+}
+
+/** 録音→認識のループ */
+async function recognitionLoop() {
+  while (isRunning) {
+    try {
+      const blob = await recordClip(CLIP_DURATION_MS);
+      if (!isRunning) break;
+      const result = await recognizeClip(blob);
+      if (!isRunning) break;
+      if (resultCallback) resultCallback(result);
+    } catch (e) {
+      if (!isRunning) break;
+      if (resultCallback) {
+        resultCallback({ status: "error", message: e.message || "認識エラーが発生しました" });
+      }
+      // エラー後は少し待ってから再試行
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
 }
 
 /**
  * 曲認識を開始する。
- * @returns {Promise<void>} ネイティブへ送信完了
+ * @returns {Promise<void>}
  */
 export function startShazamRecognition() {
-  return new Promise((resolve, reject) => {
+  return new Promise(async (resolve, reject) => {
     if (!isShazamKitAvailable()) {
       reject(new Error("SHAZAMKIT_UNAVAILABLE"));
       return;
     }
     try {
-      window.AndroidBridge.startRecognition();
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      isRunning = true;
+      if (resultCallback) resultCallback({ status: "started" });
+      recognitionLoop();
       resolve();
     } catch (e) {
+      if (e && e.name === "NotAllowedError") {
+        if (resultCallback) resultCallback({ status: "permission_denied" });
+      }
       reject(e);
     }
   });
@@ -94,39 +115,29 @@ export function startShazamRecognition() {
  * @returns {Promise<void>}
  */
 export function stopShazamRecognition() {
-  return new Promise((resolve, reject) => {
-    if (!isShazamKitAvailable()) {
-      reject(new Error("SHAZAMKIT_UNAVAILABLE"));
-      return;
+  return new Promise((resolve) => {
+    isRunning = false;
+    if (stopTimeoutId) {
+      clearTimeout(stopTimeoutId);
+      stopTimeoutId = null;
     }
-    try {
-      window.AndroidBridge.stopRecognition();
-      resolve();
-    } catch (e) {
-      reject(e);
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((t) => t.stop());
+      mediaStream = null;
     }
+    if (resultCallback) resultCallback({ status: "stopped" });
+    resolve();
   });
 }
 
 /**
- * ネイティブからの認識結果コールバックを登録する。
- * コールバックは以下の形状のオブジェクトを受け取る:
- *   { status: "started" }
- *   { status: "stopped" }
- *   { status: "matched", title: string, artist: string }
- *   { status: "notfound" }
- *   { status: "permission_denied" }
- *   { status: "error", message: string }
- *
+ * 認識結果コールバックを登録する。
  * @param {(result: {status: string, title?: string, artist?: string, message?: string}) => void} callback
  * @returns {() => void} コールバック解除関数
  */
 export function onShazamResult(callback) {
-  if (typeof window === "undefined") return () => {};
-  window.shazamKitOnResult = callback;
+  resultCallback = callback;
   return () => {
-    if (window.shazamKitOnResult === callback) {
-      delete window.shazamKitOnResult;
-    }
+    if (resultCallback === callback) resultCallback = null;
   };
 }
