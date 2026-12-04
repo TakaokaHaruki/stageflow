@@ -40,10 +40,17 @@ function recordClip(durationMs) {
       reject(new Error("NO_STREAM"));
       return;
     }
+    // Androidで確実に再生可能な録音を得るため、対応コーデックを優先順位付きで選択
+    const candidates = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/ogg;codecs=opus",
+      "audio/mp4",
+      "",
+    ];
+    const mimeType =
+      candidates.find((c) => c === "" || MediaRecorder.isTypeSupported(c)) || "";
     const chunks = [];
-    const mimeType = MediaRecorder.isTypeSupported("audio/webm")
-      ? "audio/webm"
-      : "";
     const recorder = mimeType
       ? new MediaRecorder(mediaStream, { mimeType })
       : new MediaRecorder(mediaStream);
@@ -53,15 +60,29 @@ function recordClip(durationMs) {
     };
     recorder.onstop = () => {
       activeRecorder = null;
-      resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
+      const type = recorder.mimeType || mimeType || "audio/webm";
+      const blob = new Blob(chunks, { type });
+      if (blob.size === 0) {
+        reject(new Error("EMPTY_RECORDING"));
+        return;
+      }
+      resolve(blob);
     };
     recorder.onerror = () => {
       activeRecorder = null;
       reject(new Error("RECORDING_ERROR"));
     };
-    recorder.start();
+    // timesliceを指定して定期的にチャンクを蓄積し、空録音を防ぐ
+    recorder.start(250);
     stopTimeoutId = setTimeout(() => {
-      if (recorder.state !== "inactive") recorder.stop();
+      if (recorder.state !== "inactive") {
+        try {
+          recorder.requestData();
+        } catch (e) {
+          // noop
+        }
+        recorder.stop();
+      }
     }, durationMs);
   });
 }
@@ -112,7 +133,15 @@ export function startShazamRecognition(options = {}) {
       return;
     }
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // 認識向けにエフェクトなしの生音声を要求
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: 1,
+        },
+      });
       isRunning = true;
       if (resultCallback) resultCallback({ status: "started" });
 
@@ -141,6 +170,8 @@ export function startShazamRecognition(options = {}) {
       isRunning = false;
       if (e && e.name === "NotAllowedError") {
         if (resultCallback) resultCallback({ status: "permission_denied" });
+      } else if (e && e.message === "EMPTY_RECORDING") {
+        if (resultCallback) resultCallback({ status: "error", message: "録音データが空でした。マイクに近づいて再度お試しください。" });
       } else {
         if (resultCallback) {
           resultCallback({ status: "error", message: e.message || "認識エラーが発生しました", audio_url: lastRecordingUrl });
