@@ -183,9 +183,7 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
     starting: { icon: Loader2, label: "認識を開始中…", tone: "active" },
     listening: { icon: Radio, label: "認識中", tone: "active" },
     recognizing: { icon: Loader2, label: "判定中…", tone: "active" },
-    matched: isMatchedToSetlist
-      ? { icon: CheckCircle2, label: "現在曲を特定", tone: "success" }
-      : { icon: Music2, label: "未照合（セットリスト外）", tone: "warn" },
+    matched: { icon: CheckCircle2, label: "曲を特定しました", tone: "success" },
     notfound: { icon: AlertCircle, label: "認識できません", tone: "warn" },
     permission_denied: { icon: AlertCircle, label: "マイク権限が必要", tone: "error" },
     error: { icon: AlertCircle, label: "エラー", tone: "error" },
@@ -301,13 +299,6 @@ export default function SetlistTracker({ items = [], onMatch, onCurrentChange })
             </p>
           )}
         </div>
-      )}
-
-      {/* 未照合 */}
-      {status === "matched" && !isMatchedToSetlist && (
-        <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">
-          セットリストに該当する曲が見つかりません。再度ボタンを押して認識してください。
-        </p>
       )}
 
       {/* 認識不可 */}
