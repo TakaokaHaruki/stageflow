@@ -1,5 +1,6 @@
 import { getParts } from "@/lib/showParts";
 import { applyWatermarkToAllPages } from "@/lib/pdfWatermark";
+import { applyMonochrome } from "@/lib/pdfMonochrome";
 
 let cachedFontBase64 = null;       // 変数TTF（400・フルカバレッジ・髙対応）
 let cachedMediumFontBase64 = null; // fontsource 500 woff（Medium）
@@ -1142,10 +1143,11 @@ export function buildPdfFilename(eventName, docType, dateStr) {
   return `${name}_${docType}_${date}`;
 }
 
-export async function generatePositionPDF(data, filename, { preview = false } = {}) {
+export async function generatePositionPDF(data, filename, { preview = false, monochrome = false } = {}) {
   const { jsPDF } = await import('jspdf');
   const { bizud: bizudFontBase64, full: fullFontBase64, medium: mediumFontBase64 } = await loadJapaneseFont();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  if (monochrome) applyMonochrome(doc);
 
   // フォント登録
   // BIZ UDゴシック使用時は単体で環境依存文字を網羅するため、'NotoSansJP' ファミリ名で BIZ UD を登録し
@@ -1248,7 +1250,7 @@ export async function generatePositionPDF(data, filename, { preview = false } = 
 
   }
 
-  await applyWatermarkToAllPages(doc);
+  await applyWatermarkToAllPages(doc, { monochrome });
 
   const fname = `${buildPdfFilename(data.event?.name, filename || '配置表', data.event?.date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
@@ -1258,7 +1260,8 @@ export async function generatePositionPDF(data, filename, { preview = false } = 
 // ---- 配置表マップPDF ----
 
 // 画像ソース（SVG data URI / 画像URL）をPNG data URIに変換（jsPDF addImage用）
-function imageToPngDataUri(src) {
+// monochrome=true の場合はグレースケールに変換する
+function imageToPngDataUri(src, { monochrome = false } = {}) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -1274,6 +1277,15 @@ function imageToPngDataUri(src) {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      if (monochrome) {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const g = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+          data[i] = g; data[i + 1] = g; data[i + 2] = g;
+        }
+        ctx.putImageData(imageData, 0, 0);
+      }
       try {
         resolve({ dataUri: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height });
       } catch (e) {
@@ -1325,10 +1337,11 @@ function drawPinLabel(doc, cx, cy, name, staff, pageMinX, pageMaxX) {
 }
 
 // 配置表マップPDF: 会場マップ画像＋ピン（ポジション名・担当スタッフ）を出力
-export async function generateMapPDF(data, filename, { preview = false } = {}) {
+export async function generateMapPDF(data, filename, { preview = false, monochrome = false } = {}) {
   const { jsPDF } = await import('jspdf');
   const { bizud: bizudFontBase64, full: fullFontBase64, medium: mediumFontBase64 } = await loadJapaneseFont();
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  if (monochrome) applyMonochrome(doc);
 
   // フォント登録（generatePositionPDFと同等）
   const hasBizUd = USE_BIZ_UD_FONT && Boolean(bizudFontBase64);
@@ -1410,7 +1423,7 @@ export async function generateMapPDF(data, filename, { preview = false } = {}) {
     return;
   }
 
-  const { dataUri: png, width: iw, height: ih } = await imageToPngDataUri(data.mapImage);
+  const { dataUri: png, width: iw, height: ih } = await imageToPngDataUri(data.mapImage, { monochrome });
   const ratio = Math.min(availW / iw, availH / ih);
   const drawW = iw * ratio;
   const drawH = ih * ratio;
@@ -1442,7 +1455,7 @@ export async function generateMapPDF(data, filename, { preview = false } = {}) {
     doc.circle(cx, cy, 1.3, 'S');
   });
 
-  await applyWatermarkToAllPages(doc);
+  await applyWatermarkToAllPages(doc, { monochrome });
 
   const fname = `${buildPdfFilename(event.name, filename || '配置表マップ', event.date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
@@ -1495,24 +1508,26 @@ function setupJapanesePdfDoc(doc) {
 }
 
 // 貸出・返却 管理チェック表を単独のPDFとして出力（配置表とは独立）
-export async function generateCheckListPDF(data, filename, { preview = false } = {}) {
+export async function generateCheckListPDF(data, filename, { preview = false, monochrome = false } = {}) {
   const { jsPDF } = await import('jspdf');
   await loadJapaneseFont();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  if (monochrome) applyMonochrome(doc);
   setupJapanesePdfDoc(doc);
   const event = data.event || {};
   drawCheckListSheet(doc, data.staff || [], event);
-  await applyWatermarkToAllPages(doc);
+  await applyWatermarkToAllPages(doc, { monochrome });
   const fname = `${buildPdfFilename(event.name, filename || '貸出管理表', event.date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
   doc.save(fname);
 }
 
 // 客席配置図PDF: 会場に登録された客席配置図（SVG/画像）を1枚出力。他PDFと共通のヘッダー・ウォーターマークを採用。
-export async function generateSeatingMapPDF(data, filename, { preview = false } = {}) {
+export async function generateSeatingMapPDF(data, filename, { preview = false, monochrome = false } = {}) {
   const { jsPDF } = await import('jspdf');
   await loadJapaneseFont();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  if (monochrome) applyMonochrome(doc);
   setupJapanesePdfDoc(doc);
 
   const pageW = 210, pageH = 297, margin = 8;
@@ -1553,7 +1568,7 @@ export async function generateSeatingMapPDF(data, filename, { preview = false } 
     return;
   }
 
-  const { dataUri: png, width: iw, height: ih } = await imageToPngDataUri(data.mapImage);
+  const { dataUri: png, width: iw, height: ih } = await imageToPngDataUri(data.mapImage, { monochrome });
   const ratio = Math.min(availW / iw, availH / ih);
   const drawW = iw * ratio;
   const drawH = ih * ratio;
@@ -1566,7 +1581,7 @@ export async function generateSeatingMapPDF(data, filename, { preview = false } 
   doc.rect(imgX - 1, imgY - 1, drawW + 2, drawH + 2, 'FD');
   doc.addImage(png, 'PNG', imgX, imgY, drawW, drawH);
 
-  await applyWatermarkToAllPages(doc);
+  await applyWatermarkToAllPages(doc, { monochrome });
 
   const fname = `${buildPdfFilename(event.name, filename || '客席配置図', event.date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };

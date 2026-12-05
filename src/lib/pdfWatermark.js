@@ -3,7 +3,8 @@
 
 const LOGO_URL = "https://base44.app/api/apps/6a04d375dd2d16805b295b5a/files/mp/public/6a04d375dd2d16805b295b5a/d7e2f908adce0f4fa31f27d7e6ecb43b_crewly-logo.png";
 
-let cachedLogo = null; // { dataUri, w, h }
+let cachedLogo = null;      // { dataUri, w, h }
+let cachedLogoMono = null;  // モノクロ版
 
 function loadLogoImage(url) {
   return new Promise((resolve, reject) => {
@@ -15,7 +16,32 @@ function loadLogoImage(url) {
   });
 }
 
-async function loadLogo() {
+function toGray(r, g, b) {
+  return Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+}
+
+async function loadLogo({ monochrome = false } = {}) {
+  if (monochrome) {
+    if (cachedLogoMono) return cachedLogoMono;
+    if (!cachedLogo) await loadLogo();
+    if (!cachedLogo) return null;
+    const img = await loadLogoImage(cachedLogo.dataUri);
+    const { w, h } = cachedLogo;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const imageData = ctx.getImageData(0, 0, w, h);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const g = toGray(data[i], data[i + 1], data[i + 2]);
+      data[i] = g; data[i + 1] = g; data[i + 2] = g;
+    }
+    ctx.putImageData(imageData, 0, 0);
+    cachedLogoMono = { dataUri: canvas.toDataURL("image/png"), w, h };
+    return cachedLogoMono;
+  }
   if (cachedLogo) return cachedLogo;
   try {
     const img = await loadLogoImage(LOGO_URL);
@@ -77,9 +103,9 @@ function drawWatermarkOnPage(doc, logo, pageW, pageH) {
 
 // 全ページにウォーターマークを適用（保存・出力の直前に呼ぶ）
 // ウォーターマーク描画の失敗がPDF生成自体を壊さないよう、全体をtry/catchで保護する。
-export async function applyWatermarkToAllPages(doc) {
+export async function applyWatermarkToAllPages(doc, { monochrome = false } = {}) {
   try {
-    const logo = await loadLogo();
+    const logo = await loadLogo({ monochrome });
     const pageCount = doc.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
       try {

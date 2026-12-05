@@ -7,7 +7,7 @@ export function usePDFExport(eventId, type, filename) {
   const [exporting, setExporting] = useState(false);
   const { canAccess } = useDeviceAuth();
 
-  const exportPDF = async () => {
+  const exportPDF = async ({ monochrome = false } = {}) => {
     if (!canAccess("export_pdf")) {
       alert("この機能は貸与端末限定です。管理者から貸与端末の認証URLを取得し、この端末で認証してください。");
       return;
@@ -18,7 +18,7 @@ export function usePDFExport(eventId, type, filename) {
       const res = await invokeWithDevice("exportPositionPDF", { eventId, type });
       const { event, positions = [], staff = [] } = res?.data || {};
       const payload = { event, positions, staff, type };
-      await generatePositionPDF(payload, filename);
+      await generatePositionPDF(payload, filename, { monochrome });
     } catch (error) {
       console.error("PDF export error:", error);
       alert("PDF作成に失敗しました: " + error.message);

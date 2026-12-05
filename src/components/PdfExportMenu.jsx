@@ -83,6 +83,7 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
   const [generatingId, setGeneratingId] = useState(null);
   const [outputting, setOutputing] = useState(false);
   const [preview, setPreview] = useState(null); // { blobUrl, filename }
+  const [monochrome, setMonochrome] = useState(false);
 
   const toggle = (id) => {
     setSelected((prev) => {
@@ -101,12 +102,12 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
     if (item.id === "assignment") {
       const res = await invokeWithDevice("exportPositionPDF", { eventId, type: "staff" });
       const { event: ev, positions: ps = [], staff: sf = [] } = res?.data || {};
-      return await generatePositionPDF({ event: ev, positions: ps, staff: sf, type: "staff" }, "配置表", { preview: isPreview });
+      return await generatePositionPDF({ event: ev, positions: ps, staff: sf, type: "staff" }, "配置表", { preview: isPreview, monochrome });
     }
     if (item.id === "checklist") {
       const res = await invokeWithDevice("exportPositionPDF", { eventId, type: "staff" });
       const { event: ev, staff: sf = [] } = res?.data || {};
-      return await generateCheckListPDF({ event: ev, staff: sf }, "貸出管理表", { preview: isPreview });
+      return await generateCheckListPDF({ event: ev, staff: sf }, "貸出管理表", { preview: isPreview, monochrome });
     }
     if (item.id === "map") {
       // ピン描画に必要なデータが揃う前に生成するとピンが欠落するため保証する
@@ -127,18 +128,18 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
           positions: duringPositions,
         },
         "配置マップ",
-        { preview: isPreview }
+        { preview: isPreview, monochrome }
       );
     }
     if (item.id === "seating") {
       return await generateSeatingMapPDF(
         { event, venueName, mapImage: seatingMapSrc },
         "客席配置図",
-        { preview: isPreview }
+        { preview: isPreview, monochrome }
       );
     }
     if (item.id.startsWith("sheet_")) {
-      return await generateMeetingSheetPDF(item.sheet, { preview: isPreview });
+      return await generateMeetingSheetPDF(item.sheet, { preview: isPreview, monochrome });
     }
     return null;
   };
@@ -188,6 +189,16 @@ export default function PdfExportMenu({ eventId, event, onClose, initialSelected
       <p className="text-xs text-muted-foreground mb-3">
         出力する種類を選択し、プレビューまたは出力してください。
       </p>
+
+      <label className="flex items-center gap-2 mb-3 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={monochrome}
+          onChange={(e) => setMonochrome(e.target.checked)}
+          className="h-4 w-4 shrink-0 accent-primary"
+        />
+        <span className="text-sm">モノクロ（グレースケール）出力</span>
+      </label>
 
       <div className="space-y-1.5">
         {items.map((item) => {

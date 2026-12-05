@@ -2,15 +2,17 @@ import { loadJapaneseFont, buildPdfFilename } from "@/lib/pdfGenerator";
 import { TIME_FIELDS, TIME_NOTE_FIELD, resolveSections } from "@/lib/meetingSheetSections";
 import { drawRichText, estimateRichTextHeight } from "@/lib/richTextPdf";
 import { applyWatermarkToAllPages } from "@/lib/pdfWatermark";
+import { applyMonochrome } from "@/lib/pdfMonochrome";
 
 // A4縦・ミーティング用紙PDF出力
 // 配置表PDFの帳票デザインを踏襲しつつ、ベタ塗を廃して印刷インクを抑えたISCT準拠レイアウト。
 // チーフ・クローク欄＋横一列のタイムスケジュール表＋本文セクション（リッチテキスト対応・1pt小）。
-export async function generateMeetingSheetPDF(sheet, { preview = false } = {}) {
+export async function generateMeetingSheetPDF(sheet, { preview = false, monochrome = false } = {}) {
   const { jsPDF } = await import("jspdf");
   const { bizud, full, medium } = await loadJapaneseFont();
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  if (monochrome) applyMonochrome(doc);
 
   // フォント登録（配置表PDFと同等）
   const hasBizUd = Boolean(bizud);
@@ -242,7 +244,7 @@ export async function generateMeetingSheetPDF(sheet, { preview = false } = {}) {
     else rightY += blockH + 2;
   });
 
-  await applyWatermarkToAllPages(doc);
+  await applyWatermarkToAllPages(doc, { monochrome });
 
   const fname = `${buildPdfFilename(sheet.event_name, "ミーティング用紙", sheet.event_date)}.pdf`;
   if (preview) return { blobUrl: doc.output('bloburl'), filename: fname };
