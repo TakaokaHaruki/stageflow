@@ -5,11 +5,14 @@
  * 画像（addImage）は呼び出し側でグレースケール化したdata URIを渡す前提。
  */
 
-function toGray(r, g, b) {
+const THRESHOLD = 128;
+
+function toBinary(r, g, b) {
   const R = Number(r) || 0;
   const G = Number(g) || 0;
   const B = Number(b) || 0;
-  return Math.round(0.299 * R + 0.587 * G + 0.114 * B);
+  const lum = 0.299 * R + 0.587 * G + 0.114 * B;
+  return lum >= THRESHOLD ? 255 : 0;
 }
 
 /**
@@ -22,8 +25,8 @@ export function applyMonochrome(doc) {
 
   const wrapColorFn = (orig) => (...args) => {
     if (args.length >= 3) {
-      const g = toGray(args[0], args[1], args[2]);
-      return orig(g, g, g);
+      const v = toBinary(args[0], args[1], args[2]);
+      return orig(v, v, v);
     }
     return orig(...args);
   };
@@ -46,10 +49,10 @@ export function grayscaleCanvas(canvas) {
   const imageData = ctx.getImageData(0, 0, width, height);
   const data = imageData.data;
   for (let i = 0; i < data.length; i += 4) {
-    const g = toGray(data[i], data[i + 1], data[i + 2]);
-    data[i] = g;
-    data[i + 1] = g;
-    data[i + 2] = g;
+    const v = toBinary(data[i], data[i + 1], data[i + 2]);
+    data[i] = v;
+    data[i + 1] = v;
+    data[i + 2] = v;
   }
   ctx.putImageData(imageData, 0, 0);
 }

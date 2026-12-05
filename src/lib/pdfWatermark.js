@@ -16,8 +16,11 @@ function loadLogoImage(url) {
   });
 }
 
-function toGray(r, g, b) {
-  return Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+const THRESHOLD = 128;
+
+function toBinary(r, g, b) {
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  return lum >= THRESHOLD ? 255 : 0;
 }
 
 async function loadLogo({ monochrome = false } = {}) {
@@ -35,8 +38,8 @@ async function loadLogo({ monochrome = false } = {}) {
     const imageData = ctx.getImageData(0, 0, w, h);
     const data = imageData.data;
     for (let i = 0; i < data.length; i += 4) {
-      const g = toGray(data[i], data[i + 1], data[i + 2]);
-      data[i] = g; data[i + 1] = g; data[i + 2] = g;
+      const v = toBinary(data[i], data[i + 1], data[i + 2]);
+      data[i] = v; data[i + 1] = v; data[i + 2] = v;
     }
     ctx.putImageData(imageData, 0, 0);
     cachedLogoMono = { dataUri: canvas.toDataURL("image/png"), w, h };
