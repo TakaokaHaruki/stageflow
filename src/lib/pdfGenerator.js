@@ -395,9 +395,9 @@ function drawReportHeader(doc, event, partLabel) {
   const chiefCloakH = 6.5;
   const halfW = w / 2;
   const ccLabelW = 18;
-  // セクションチーフ
+  // セクションチーフ・クローク（枠線太さを統一: 0.3mm）
   doc.setDrawColor(...ISCT.monoTertiary);
-  doc.setLineWidth(0.2);
+  doc.setLineWidth(0.3);
   doc.setFillColor(...ISCT.quaternary);
   doc.rect(x0, y, halfW, chiefCloakH, 'FD');
   doc.setFillColor(...ISCT.tertiary);
@@ -410,9 +410,11 @@ function drawReportHeader(doc, event, partLabel) {
   doc.text(event.chief_name || '', x0 + ccLabelW + 1.5, y + chiefCloakH / 2, { baseline: 'middle' });
   // 区切り
   doc.setDrawColor(...ISCT.monoTertiary);
-  doc.setLineWidth(0.2);
+  doc.setLineWidth(0.3);
   doc.line(x0 + halfW, y, x0 + halfW, y + chiefCloakH);
   // クローク
+  doc.setDrawColor(...ISCT.monoTertiary);
+  doc.setLineWidth(0.3);
   doc.setFillColor(...ISCT.quaternary);
   doc.rect(x0 + halfW, y, halfW, chiefCloakH, 'FD');
   doc.setFillColor(...ISCT.tertiary);
@@ -533,7 +535,7 @@ function drawStaffRow(doc, name, staffData, slot, x, y, w, cardBottom) {
 
 // 連続リスト形式のポジション行を描画（角ばったデザイン・時間帯テーマカラー適用）
 // 外枠・区切りは呼び出し側で描画済みの前提。本関数はタイトル帯＋スタッフエリアを描く。
-function drawPositionRow(doc, pos, x, y, w, staffMap, slot, slotColor) {
+function drawPositionRow(doc, pos, x, y, w, staffMap, slot, slotColor, monochrome = false) {
   const splitBySide = Boolean(pos.split_by_side);
   const kamiteNames = splitBySide ? (pos.staff_names_kamite || []) : [];
   const shimoteNames = splitBySide ? (pos.staff_names_shimote || []) : [];
@@ -618,7 +620,9 @@ function drawPositionRow(doc, pos, x, y, w, staffMap, slot, slotColor) {
   // タイトルとスタッフエリアの区切り線（テーマカラー）
   doc.setDrawColor(...slotColor.divider);
   doc.setLineWidth(0.2);
+  if (monochrome) doc.setLineDash([1, 0.5]);
   doc.line(x, y + titleH, x + w, y + titleH);
+  if (monochrome) doc.setLineDash([]);
 
   // --- スタッフエリア（白背景） ---
   const cardBottom = y + rowH;
@@ -630,8 +634,10 @@ function drawPositionRow(doc, pos, x, y, w, staffMap, slot, slotColor) {
     doc.rect(x, staffY, halfW, SIDE_HEADER_H, 'F');
     doc.rect(x + halfW, staffY, halfW, SIDE_HEADER_H, 'F');
     doc.setDrawColor(...slotColor.divider); doc.setLineWidth(0.2);
+    if (monochrome) doc.setLineDash([1, 0.5]);
     doc.line(x + halfW, staffY, x + halfW, cardBottom);
     doc.line(x, staffY + SIDE_HEADER_H, x + w, staffY + SIDE_HEADER_H);
+    if (monochrome) doc.setLineDash([]);
     doc.setFontSize(7); doc.setFont('NotoSansJP', 'normal'); doc.setTextColor(...ISCT.monoSecondary);
     doc.text('← 下手', x + halfW / 2, staffY + SIDE_HEADER_H * 0.72, { align: 'center' });
     doc.text('上手 →', x + halfW + halfW / 2, staffY + SIDE_HEADER_H * 0.72, { align: 'center' });
@@ -661,7 +667,9 @@ function drawPositionRow(doc, pos, x, y, w, staffMap, slot, slotColor) {
       if (step > 0) rowY += step; else break;
     }
     doc.setDrawColor(...slotColor.divider); doc.setLineWidth(0.2);
+    if (monochrome) doc.setLineDash([1, 0.5]);
     doc.line(x + halfW, staffY, x + halfW, rowY);
+    if (monochrome) doc.setLineDash([]);
   } else {
     let rowY = staffY;
     for (const nm of staffNames) {
@@ -795,12 +803,14 @@ function drawColumns(doc, positions, staff, event, contentStartY, monochrome = f
       // ポジションを連続描画（余白なし・区切り線で分割）
       let rowY = contentTop;
       pageCards.forEach((pos, idx) => {
-        const posH = drawPositionRow(doc, pos, x, rowY, colW, staffMap, slot, slotColor);
+        const posH = drawPositionRow(doc, pos, x, rowY, colW, staffMap, slot, slotColor, monochrome);
         // 次のポジションとの区切り線（最後は除く）
         if (idx < pageCards.length - 1) {
           doc.setDrawColor(...slotColor.divider);
           doc.setLineWidth(0.2);
+          if (monochrome) doc.setLineDash([1, 0.5]);
           doc.line(x, rowY + posH, x + colW, rowY + posH);
+          if (monochrome) doc.setLineDash([]);
         }
         rowY += posH;
       });
