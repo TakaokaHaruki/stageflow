@@ -155,6 +155,17 @@ const SLOT_COLORS = {
   '終演後': { tintBg: [238, 242, 247], headerBg: [203, 213, 225], headerText: [15, 23, 42],  border: [100, 116, 139], divider: [203, 213, 225] },
 };
 
+// モノクロ（2値）専用スロット色: 全列同じ黒ヘッダー・白背景・黒枠線
+const MONO_SLOT_COLORS = {
+  '開場中': { tintBg: [255, 255, 255], headerBg: [0, 0, 0], headerText: [255, 255, 255], border: [0, 0, 0], divider: [0, 0, 0] },
+  '開演中': { tintBg: [255, 255, 255], headerBg: [0, 0, 0], headerText: [255, 255, 255], border: [0, 0, 0], divider: [0, 0, 0] },
+  '終演後': { tintBg: [255, 255, 255], headerBg: [0, 0, 0], headerText: [255, 255, 255], border: [0, 0, 0], divider: [0, 0, 0] },
+};
+
+function getSlotColor(slot, monochrome) {
+  return monochrome ? MONO_SLOT_COLORS[slot] : SLOT_COLORS[slot];
+}
+
 const SLOT_NOTE_KEY = { '開場中': 'note_before', '開演中': 'note_during', '終演後': 'note_after' };
 
 // 共通備考と該当時間帯の備考を統合して返す（重複は1つにまとめる）
@@ -668,8 +679,8 @@ function drawPositionRow(doc, pos, x, y, w, staffMap, slot, slotColor) {
 }
 
 // カラムヘッダーをY座標指定で描画（角ばったデザイン・時間帯テーマカラー）
-function drawColumnHeaderAt(doc, slot, x, colW, slotPositions, staff, event, startY) {
-  const slotColor = SLOT_COLORS[slot];
+function drawColumnHeaderAt(doc, slot, x, colW, slotPositions, staff, event, startY, monochrome = false) {
+  const slotColor = getSlotColor(slot, monochrome);
   const line1Y = startY + 3.2;
   const line2Y = startY + 6.8;
 
@@ -706,7 +717,7 @@ function drawColumnHeaderAt(doc, slot, x, colW, slotPositions, staff, event, sta
   return startY + COL_HEADER_H + 1.5;
 }
 
-function drawColumns(doc, positions, staff, event, contentStartY) {
+function drawColumns(doc, positions, staff, event, contentStartY, monochrome = false) {
   const colW = getColWidth();
   const colStartY = contentStartY ?? (MARGIN + TITLE_H);
   const pageBottom = PAGE_H - MARGIN;
@@ -759,12 +770,12 @@ function drawColumns(doc, positions, staff, event, contentStartY) {
 
     TIME_SLOTS.forEach((slot, colIdx) => {
       const x = getColX(colIdx);
-      const slotColor = SLOT_COLORS[slot];
+      const slotColor = getSlotColor(slot, monochrome);
       const slotPositions = grouped[slot] || [];
       const pageCards = slotPages[slot][pageIdx] || [];
 
       // ヘッダーは全ページで描画（角ばったデザイン）
-      const contentTop = drawColumnHeaderAt(doc, slot, x, colW, slotPositions, staff, event, colStartY);
+      const contentTop = drawColumnHeaderAt(doc, slot, x, colW, slotPositions, staff, event, colStartY, monochrome);
 
       if (pageCards.length === 0) {
         if (pageIdx === 0 && slotPositions.length === 0) {
@@ -1241,11 +1252,11 @@ export async function generatePositionPDF(data, filename, { preview = false, mon
         };
         const partPositions = (data.positions || []).filter((p) => getParts(p).includes(part));
         const headerY = drawReportHeader(doc, partEvent, `${part}部`);
-        drawColumns(doc, partPositions, data.staff || [], partEvent, headerY);
+        drawColumns(doc, partPositions, data.staff || [], partEvent, headerY, monochrome);
       }
     } else {
       const headerY = drawReportHeader(doc, event);
-      drawColumns(doc, data.positions || [], data.staff || [], event, headerY);
+      drawColumns(doc, data.positions || [], data.staff || [], event, headerY, monochrome);
     }
 
   }

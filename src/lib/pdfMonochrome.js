@@ -1,17 +1,18 @@
 /**
  * PDFのモノクロ（2値白黒）出力を有効にする共通ユーティリティ。
- * jsPDFの色設定メソッド（setFillColor / setDrawColor / setTextColor）を
- * ラップし、用途ごとに2値化の閾値を変えて構造（枠線・文字）が消えないようにする。
+ * jsPDFの色・線幅メソッドをラップし、専用の白黒デザインとして出力する。
  *
- * - setDrawColor (枠線): ほぼ白(>=240)以外は黒に変換 → 枠線が必ず見える
- * - setTextColor (文字): 薄色(>=200)は白、それ以外は黒 → 文字が必ず読める
- * - setFillColor (背景): 薄色(>=200)は白、濃色は黒 → インクを抑えつつ濃背景を保持
+ * 設計方針（既デザインの単なる2値化ではなく、専用デザイン）:
+ * - setDrawColor (枠線): 常に黒(0,0,0) — すべての枠線・区切り線が確実に見える
+ * - setLineWidth (線幅): 最小0.3mmを保証 — 細線が消えない
+ * - setTextColor (文字): 薄色(>=200)は白、それ以外は黒 — 文字が必ず読める
+ * - setFillColor (背景): 薄色(>=200)は白、濃色は黒 — インクを抑えつつ濃背景を保持
  * 画像（addImage）は呼び出し側で2値化したdata URIを渡す前提。
  */
 
-const DRAW_WHITE_THRESHOLD = 240; // 枠線: これより暗い色はすべて黒
-const TEXT_WHITE_THRESHOLD = 200; // 文字: これより明るい色は白（暗背景上の薄文字用）
-const FILL_WHITE_THRESHOLD = 200; // 背景: これより明るい色は白（インク軽減）
+const TEXT_WHITE_THRESHOLD = 200;
+const FILL_WHITE_THRESHOLD = 200;
+const MIN_LINE_WIDTH = 0.3;
 
 function luminance(r, g, b) {
   const R = Number(r) || 0;
@@ -20,37 +21,45 @@ function luminance(r, g, b) {
   return 0.299 * R + 0.587 * G + 0.114 * B;
 }
 
-function toBinaryDraw(r, g, b) {
-  return luminance(r, g, b) >= DRAW_WHITE_THRESHOLD ? 255 : 0;
-}
-
-function toBinaryText(r, g, b) {
-  return luminance(r, g, b) >= TEXT_WHITE_THRESHOLD ? 255 : 0;
-}
-
-function toBinaryFill(r, g, b) {
-  return luminance(r, g, b) >= FILL_WHITE_THRESHOLD ? 255 : 0;
-}
-
 /**
- * jsPDFドキュメントの色メソッドを2値化変換でラップする。
+ * jsPDFドキュメントの色・線幅メソッドを2値化変換でラップする。
  * 既にラップ済みの場合は何もしない（二重ラップ防止）。
  * @param {object} doc jsPDFインスタンス
  */
 export function applyMonochrome(doc) {
   if (!doc || doc.__monochromeApplied) return doc;
 
-  const wrapColorFn = (orig, converter) => (...args) => {
-    if (args.length >= 3) {
-      const v = converter(args[0], args[1], args[2]);
-      return orig(v, v, v);
-    }
-    return orig(...args);
+  // 枠線は常に黒
+  const origSetDrawColor = doc.setDrawColor.bind(doc);
+  doc.setDrawColor = (...args) => origSetDrawColor(0, 0, 0);
+
+  // 線幅は最小0.3mmを保証
+  const origSetLineWidth = doc.setLineWidth.bind(doc);
+  doc.setLineWidth = (w, ...rest) => {
+    const v = Number(w) || 0;
+    return origSetLineWidth(v < MIN_LINE_WIDTH ? MIN_LINE_WIDTH : v, ...rest);
   };
 
-  doc.setFillColor = wrapColorFn(doc.setFillColor.bind(doc), toBinaryFill);
-  doc.setDrawColor = wrapColorFn(doc.setDrawColor.bind(doc), toBinaryDraw);
-  doc.setTextColor = wrapColorFn(doc.setTextColor.bind(doc), toBinaryText);
+  // 背景は閾値で白/黒
+  const origSetFillColor = doc.setFillColor.bind(doc);
+  doc.setFillColor = (...args) => {
+    if (args.length >= 3) {
+      const v = luminance(args[0], args[1], args[2]) >= FILL_WHITE_THRESHOLD ? 255 : 0;
+      return origSetFillColor(v, v, v);
+    }
+    return origSetFillColor(...args);
+  };
+
+  // 文字は薄色なら白、それ以外は黒
+  const origSetTextColor = doc.setTextColor.bind(doc);
+  doc.setTextColor = (...args) => {
+    if (args.length >= 3) {
+      const v = luminance(args[0], args[1], args[2]) >= TEXT_WHITE_THRESHOLD ? 255 : 0;
+      return origSetTextColor(v, v, v);
+    }
+    return origSetTextColor(...args);
+  };
+
   doc.__monochromeApplied = true;
   return doc;
 }
