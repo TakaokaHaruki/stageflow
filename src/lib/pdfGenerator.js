@@ -408,7 +408,11 @@ function drawReportHeader(doc, event, partLabel) {
   doc.setFontSize(9);
   doc.setTextColor(...ISCT.monoPrimary);
   doc.text(event.chief_name || '', x0 + ccLabelW + 1.5, y + chiefCloakH / 2, { baseline: 'middle' });
-  // 区切り
+  // ラベルと名前の区切り線（外枠と同太さ0.3mm）
+  doc.setDrawColor(...ISCT.monoTertiary);
+  doc.setLineWidth(0.3);
+  doc.line(x0 + ccLabelW, y, x0 + ccLabelW, y + chiefCloakH);
+  // チーフ・クローク間の区切り
   doc.setDrawColor(...ISCT.monoTertiary);
   doc.setLineWidth(0.3);
   doc.line(x0 + halfW, y, x0 + halfW, y + chiefCloakH);
@@ -425,6 +429,10 @@ function drawReportHeader(doc, event, partLabel) {
   doc.setFontSize(9);
   doc.setTextColor(...ISCT.monoPrimary);
   doc.text(event.cloak_name || '', x0 + halfW + ccLabelW + 1.5, y + chiefCloakH / 2, { baseline: 'middle' });
+  // ラベルと名前の区切り線（外枠と同太さ0.3mm）
+  doc.setDrawColor(...ISCT.monoTertiary);
+  doc.setLineWidth(0.3);
+  doc.line(x0 + halfW + ccLabelW, y, x0 + halfW + ccLabelW, y + chiefCloakH);
   y += chiefCloakH;
 
   return y + 2; // コンテンツ開始Y
