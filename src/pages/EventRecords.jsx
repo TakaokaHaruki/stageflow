@@ -8,6 +8,7 @@ import EventRecordCard from "@/components/records/EventRecordCard";
 import { RECORD_CATEGORIES } from "@/lib/eventRecordCategories";
 import { LIVE_SYNC_INTERVAL } from "@/lib/liveSync";
 import { formatJaDate } from "@/lib/dateFormat";
+import PageContainer from "@/components/PageContainer";
 
 const VIEW_MODES = [
   { id: "all", label: "全体の記録", icon: ListOrdered },
@@ -59,7 +60,7 @@ export default function EventRecords() {
   }, [filtered]);
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-3 px-2 py-3">
+    <PageContainer maxWidth="wide" className="space-y-3">
       <SectionTabBar items={VIEW_MODES} activeId={mode} onSelect={setMode} className="-mx-2 px-2" />
 
       {mode === "event" && eventOptions.length > 0 && (
@@ -144,6 +145,6 @@ export default function EventRecords() {
           ))}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

@@ -131,6 +131,13 @@
   }
 }
 
+@layer components {
+  /* 全画面共通のカード表面スタイル */
+  .card-surface {
+    @apply rounded-xl border border-border bg-card shadow-card;
+  }
+}
+
 select { color-scheme: light; }
 .dark select { color-scheme: dark; }
 

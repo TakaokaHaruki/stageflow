@@ -10,6 +10,7 @@ import { unwrapFunctionResponse } from "@/lib/base44Response";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useDeviceAuth } from "@/hooks/useDeviceAuth";
 import { getTodayJST } from "@/components/home/ConcertCard";
+import PageContainer from "@/components/PageContainer";
 
 export default function Concerts() {
   const { isAdmin } = useUserRole();
@@ -42,7 +43,7 @@ export default function Concerts() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-2 py-3">
+    <PageContainer maxWidth="medium">
       <div className="rounded-xl border border-border bg-card p-3 shadow-card">
         <div className="mb-2 flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -102,6 +103,6 @@ export default function Concerts() {
           )}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }

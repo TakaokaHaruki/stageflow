@@ -10,6 +10,7 @@ import StatCard from "@/components/home/StatCard";
 import SlotRow from "@/components/home/SlotRow";
 import ConcertCard from "@/components/home/ConcertCard";
 import BackupStatusCard from "@/components/home/BackupStatusCard";
+import PageContainer from "@/components/PageContainer";
 import { TIME_SLOTS } from "@/lib/constants";
 import { getNavItems } from "@/lib/navConfig";
 import { useUserRole } from "@/hooks/useUserRole";
@@ -59,7 +60,7 @@ export default function Home() {
   const quickLinks = getNavItems({ isAdmin, canEdit }).filter((i) => i.id !== "home");
 
   return (
-    <div className="mx-auto max-w-5xl space-y-3 px-2 py-3">
+    <PageContainer maxWidth="default" className="space-y-3">
         {/* KPI帯（最重要指標を最上位に配置） */}
         {isLoading ? (
           <div className="grid grid-cols-2 gap-2">
@@ -140,6 +141,6 @@ export default function Home() {
             ))}
           </div>
         </div>
-      </div>
+      </PageContainer>
   );
 }

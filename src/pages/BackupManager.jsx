@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { DatabaseBackup, RefreshCw, AlertTriangle, CheckCircle2, Clock, HardDrive, ShieldCheck } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useUserRole } from "@/hooks/useUserRole";
-import SectionHeader from "@/components/SectionHeader";
+import PageTitle from "@/components/PageTitle";
+import PageContainer from "@/components/PageContainer";
 import BackupStatusCard from "@/components/backup/BackupStatusCard";
 import BackupList from "@/components/backup/BackupList";
 import RestoreDialog from "@/components/backup/RestoreDialog";
@@ -50,8 +51,8 @@ export default function BackupManager() {
   const latest = backups[0];
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-3 pb-20 pt-2 sm:px-4">
-      <SectionHeader
+    <PageContainer maxWidth="standard" className="pb-20 pt-2 sm:px-4">
+      <PageTitle
         icon={DatabaseBackup}
         title="バックアップ管理"
         subtitle="本番環境の全データベースとアップロード済みファイルをCloudflare R2に暗号化して保存します。1日1回自動実行、保存期間1年。"
@@ -80,6 +81,6 @@ export default function BackupManager() {
           onRestored={handleRestored}
         />
       )}
-    </div>
+    </PageContainer>
   );
 }

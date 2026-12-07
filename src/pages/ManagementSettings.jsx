@@ -8,6 +8,8 @@ import TagManagement from "@/components/TagManagement";
 import MeetingSheetTemplateManager from "@/components/MeetingSheetTemplateManager";
 import { useUserRole } from "@/hooks/useUserRole";
 import SectionTabBar from "@/components/SectionTabBar";
+import PageContainer from "@/components/PageContainer";
+import PermissionDenied from "@/components/PermissionDenied";
 
 const SECTIONS = [
   { id: "positions", label: "ポジション共通定義", icon: Settings },
@@ -22,15 +24,7 @@ export default function ManagementSettings() {
   const [section, setSection] = useState("positions");
 
   if (!canEdit) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4 text-center">
-        <div>
-          <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
-          <h1 className="text-base font-bold">閲覧する権限がありません</h1>
-          <button className="mt-4 text-sm text-primary underline" onClick={() => navigate("/home")}>ホームへ戻る</button>
-        </div>
-      </div>
-    );
+    return <PermissionDenied />;
   }
 
   const renderSection = () => {
@@ -44,7 +38,7 @@ export default function ManagementSettings() {
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] px-2 pb-2">
+    <PageContainer maxWidth="wide" className="pb-2">
         {/* Section bar */}
         <SectionTabBar
           items={SECTIONS}
@@ -64,6 +58,6 @@ export default function ManagementSettings() {
             {renderSection()}
           </motion.div>
         </AnimatePresence>
-    </div>
+    </PageContainer>
   );
 }

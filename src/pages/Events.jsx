@@ -15,6 +15,7 @@ import UserRestrictionBanner from "@/components/UserRestrictionBanner";
 import { LIVE_SYNC_INTERVAL } from "@/lib/liveSync";
 import { formatJaDate } from "@/lib/dateFormat";
 import { isPastEventLocked } from "@/lib/eventLock";
+import PageContainer from "@/components/PageContainer";
 
 function getTodayJST() {
   const now = new Date();
@@ -143,7 +144,7 @@ export default function Events() {
 
   return (
     <>
-      <div className="mx-auto max-w-6xl px-2 py-3">
+      <PageContainer maxWidth="large">
         {/* Pull-to-refresh indicator */}
         {isPulling &&
           <div className="fixed top-0 left-0 right-0 z-30 flex justify-center pt-2">
@@ -236,7 +237,7 @@ export default function Events() {
             )}
           </div>
         }
-      </div>
+      </PageContainer>
 
       {confirmDeleteEvent &&
         <ConfirmDialog

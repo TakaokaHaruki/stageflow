@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Search, Users, Loader2, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import StaffSearchDetail from "@/components/staff/StaffSearchDetail";
+import PageContainer from "@/components/PageContainer";
+import PageTitle from "@/components/PageTitle";
 
 const MATCH_LABEL = { exact: "一致", partial: "部分", fuzzy: "類似" };
 const MATCH_CLASS = {
@@ -77,15 +79,12 @@ export default function StaffSearch() {
   }
 
   return (
-    <div className="space-y-4 p-4 pb-10">
-      <div>
-        <h1 className="text-lg font-bold flex items-center gap-2">
-          <Users className="w-5 h-5 text-primary" />スタッフ分析
-        </h1>
-        <p className="text-xs text-muted-foreground mt-1">
-          スタッフ名で全イベントを横断検索し、配置傾向・ポジション担当歴を確認できます。ひらがな・カタカナ・部分一致・類似名にも対応します。
-        </p>
-      </div>
+    <PageContainer maxWidth="default" className="space-y-4 pb-10">
+      <PageTitle
+        icon={Users}
+        title="スタッフ分析"
+        subtitle="スタッフ名で全イベントを横断検索し、配置傾向・ポジション担当歴を確認できます。ひらがな・カタカナ・部分一致・類似名にも対応します。"
+      />
 
       <form onSubmit={onSubmit} className="relative">
         <div className="flex gap-2">
@@ -173,6 +172,6 @@ export default function StaffSearch() {
           </button>
         ))}
       </div>
-    </div>
+    </PageContainer>
   );
 }

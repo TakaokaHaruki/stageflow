@@ -6,6 +6,8 @@ import SectionTabBar from "@/components/SectionTabBar";
 import AccessLogPanel from "@/components/access/AccessLogPanel";
 import ViewLogPanel from "@/components/access/ViewLogPanel";
 import InteractionLogPanel from "@/components/access/InteractionLogPanel";
+import PageContainer from "@/components/PageContainer";
+import PermissionDenied from "@/components/PermissionDenied";
 import { useUserRole } from "@/hooks/useUserRole";
 
 const SECTIONS = [
@@ -28,19 +30,11 @@ export default function AccessInsights() {
   }
 
   if (!isAdmin) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4 text-center">
-        <div>
-          <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
-          <h1 className="text-base font-bold">閲覧する権限がありません</h1>
-          <button className="mt-4 text-sm text-primary underline" onClick={() => navigate("/home")}>ホームへ戻る</button>
-        </div>
-      </div>
-    );
+    return <PermissionDenied />;
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] px-2 pb-2">
+    <PageContainer maxWidth="wide" className="pb-2">
       <SectionTabBar
         items={SECTIONS}
         activeId={section}
@@ -65,6 +59,6 @@ export default function AccessInsights() {
           )}
         </motion.div>
       </AnimatePresence>
-    </div>
+    </PageContainer>
   );
 }

@@ -6,6 +6,7 @@ import { getUserDisplayName } from "@/lib/userDisplay";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PasswordChangeCard from "@/components/account/PasswordChangeCard";
 import DeleteAccountModal from "@/components/account/DeleteAccountModal";
+import PageContainer from "@/components/PageContainer";
 import { Button } from "@/components/ui/button";
 
 const ROLE_LABELS = { admin: "管理者", chief: "チーフ", user: "メンバー", unapproved: "承認待ち" };
@@ -36,7 +37,7 @@ export default function Account() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-3 px-2 py-3">
+    <PageContainer maxWidth="narrow" className="space-y-3">
         {/* プロフィール */}
         <div className="rounded-xl border border-border bg-card p-4 shadow-card">
           <h2 className="mb-3 text-sm font-bold">プロフィール</h2>
@@ -107,6 +108,6 @@ export default function Account() {
             onConfirm={() => { setShowDeleteConfirm(false); handleDeleteAccount(); }}
           />
         )}
-      </div>
+      </PageContainer>
   );
 }
