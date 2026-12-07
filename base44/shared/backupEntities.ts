@@ -47,28 +47,41 @@ export async function collectAllRecords(base44, entityName) {
   return all;
 }
 
-// レコードから再帰的にファイルURI候補を収集
-export function collectFileUris(obj, set) {
-  if (!obj || typeof obj !== "object") return;
-  if (Array.isArray(obj)) {
-    for (const item of obj) collectFileUris(item, set);
-    return;
-  }
-  for (const val of Object.values(obj)) {
-    if (typeof val === "string") {
-      if (isFileUriCandidate(val)) set.add(val);
-    } else if (typeof val === "object" && val !== null) {
-      collectFileUris(val, set);
+// ファイルURIを保持する既知フィールドの定義
+// 直接ファイルURIの配列を格納するフィールド
+const FILE_URI_ARRAY_FIELDS = {
+  EventRecord: ["photo_uris"],
+};
+
+// {type: "file"|"url", url} 形式のリソース配列（type==="file"時のみurlがファイルURI）
+const FILE_URI_RESOURCE_FIELDS = {
+  PositionType: ["resources"],
+  PositionTypeOverride: ["resources"],
+};
+
+// レコードから既知フィールドのファイルURIのみ収集
+export function collectFileUris(entityName, record, set) {
+  if (!record || typeof record !== "object") return;
+
+  for (const field of FILE_URI_ARRAY_FIELDS[entityName] || []) {
+    const val = record[field];
+    if (Array.isArray(val)) {
+      for (const uri of val) {
+        if (typeof uri === "string" && uri.trim()) set.add(uri);
+      }
     }
   }
-}
 
-function isFileUriCandidate(s) {
-  if (!s || s.length < 10) return false;
-  if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:")) return false;
-  if (!s.includes("/")) return false;
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return false; // 日付形式を除外
-  return true;
+  for (const field of FILE_URI_RESOURCE_FIELDS[entityName] || []) {
+    const val = record[field];
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        if (item && typeof item === "object" && item.type === "file" && typeof item.url === "string" && item.url.trim()) {
+          set.add(item.url);
+        }
+      }
+    }
+  }
 }
 
 // レコード内のファイルURIを再帰的に置換

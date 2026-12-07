@@ -47,9 +47,9 @@ export default async function (req: Request): Promise<Response> {
 
       // 2. ファイルURIを収集
       const fileUris = new Set();
-      for (const records of Object.values(entityData)) {
+      for (const [name, records] of Object.entries(entityData)) {
         for (const record of records) {
-          collectFileUris(record, fileUris);
+          collectFileUris(name, record, fileUris);
         }
       }
 
