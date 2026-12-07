@@ -444,8 +444,20 @@ export default function StaffPortal() {
       } catch (_) {}
     };
 
-    const interval = setInterval(checkPortal, 15000);
-    return () => clearInterval(interval);
+    checkPortal();
+
+    let unsub = null;
+    try {
+      unsub = base44.entities.AppConfig.subscribe(() => {
+        checkPortal();
+      });
+    } catch {
+      unsub = null;
+    }
+
+    return () => {
+      if (unsub) { try { unsub(); } catch {} }
+    };
   }, [initialized]);
 
   // Force logout when portal becomes restricted while logged in

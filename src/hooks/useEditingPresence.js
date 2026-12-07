@@ -73,31 +73,44 @@ export function useEditingPresence(eventId, tab, { canEdit = false } = {}) {
       if (!user || !active) return;
       const now = toJstString();
       try {
-        const existing = await base44.entities.EditingPresence.filter({ event_id: eventId, user_id: user.id });
-        const rec = existing?.[0];
-        if (rec) {
-          await base44.entities.EditingPresence.update(rec.id, {
+        const existingId = myPresenceIdRef.current;
+        if (existingId) {
+          await base44.entities.EditingPresence.update(existingId, {
             user_name: getUserDisplayName(user),
             role: user.role || "",
             tab: tabRef.current,
             last_heartbeat_at_jst: now,
             is_active: true,
           });
-          myPresenceIdRef.current = rec.id;
         } else {
-          const created = await base44.entities.EditingPresence.create({
-            event_id: eventId,
-            user_id: user.id,
-            user_name: getUserDisplayName(user),
-            role: user.role || "",
-            tab: tabRef.current,
-            last_heartbeat_at_jst: now,
-            last_active_at_jst: now,
-            is_active: true,
-          });
-          myPresenceIdRef.current = created?.id ?? null;
+          const existing = await base44.entities.EditingPresence.filter({ event_id: eventId, user_id: user.id });
+          const rec = existing?.[0];
+          if (rec) {
+            await base44.entities.EditingPresence.update(rec.id, {
+              user_name: getUserDisplayName(user),
+              role: user.role || "",
+              tab: tabRef.current,
+              last_heartbeat_at_jst: now,
+              is_active: true,
+            });
+            myPresenceIdRef.current = rec.id;
+          } else {
+            const created = await base44.entities.EditingPresence.create({
+              event_id: eventId,
+              user_id: user.id,
+              user_name: getUserDisplayName(user),
+              role: user.role || "",
+              tab: tabRef.current,
+              last_heartbeat_at_jst: now,
+              last_active_at_jst: now,
+              is_active: true,
+            });
+            myPresenceIdRef.current = created?.id ?? null;
+          }
         }
-      } catch {}
+      } catch {
+        myPresenceIdRef.current = null;
+      }
     };
 
     upsert();
