@@ -1,4 +1,4 @@
-import { Home, CalendarDays, Settings, ShieldCheck, UserCircle, BarChart3, Users, NotebookPen } from "lucide-react";
+import { Home, CalendarDays, Settings, ShieldCheck, UserCircle, BarChart3, Users, NotebookPen, DatabaseBackup } from "lucide-react";
 
 /**
  * 新タブ構成の共通ナビ定義。
@@ -19,6 +19,7 @@ export function getNavItems({ isAdmin = false, canEdit = false } = {}) {
       ? [
           { id: "admin-settings", label: "管理者設定", short: "管理者", icon: ShieldCheck, path: "/admin-settings", description: "ユーザー管理とポータル制限" },
           { id: "access-insights", label: "アクセス解析", short: "アクセス", icon: BarChart3, path: "/access-insights", description: "アクセス履歴と閲覧状況の分析" },
+          { id: "backup", label: "バックアップ", short: "バックアップ", icon: DatabaseBackup, path: "/backup", description: "全データベースのバックアップと復元" },
         ]
       : []),
     { id: "account", label: "アカウント", short: "アカウント", icon: UserCircle, path: "/account", description: "表示名・テーマ・ポータルQRの確認" },

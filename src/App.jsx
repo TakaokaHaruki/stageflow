@@ -29,6 +29,7 @@ import ManagementSettings from "./pages/ManagementSettings";
 import StaffSearch from "./pages/StaffSearch";
 import Concerts from "./pages/Concerts";
 import AccessInsights from "./pages/AccessInsights";
+import BackupManager from "./pages/BackupManager";
 import AccessLogTracker from "./components/AccessLogTracker";
 import DeviceAuthBanner from "./components/DeviceAuthBanner";
 import GeoGuard from "./components/GeoGuard";
@@ -81,6 +82,7 @@ const AuthenticatedApp = () => {
           {/* 管理者専用ページ */}
           <Route element={<AdminRoute />}>
             <Route path="/access-insights" element={<AccessInsights />} />
+            <Route path="/backup" element={<BackupManager />} />
           </Route>
         </Route>
         {/* イベント詳細は独自レイアウトを持つため共通ナビ対象外 */}

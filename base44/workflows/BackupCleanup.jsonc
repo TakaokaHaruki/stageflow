@@ -1,0 +1,44 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 4 * * *",
+      "one_time_date": null,
+      "timezone": "Asia/Tokyo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "backup_cleanup",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "cleanup": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "cleanupExpiredBackups"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "\u671f\u9650\u5207\u308c\u524a\u9664",
+            "description": "1\u5e74\u7d4c\u904e\u3057\u305f\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u3092\u524a\u9664"
+          }
+        }
+      }
+    ]
+  },
+  "description": "1\u5e74\u3092\u8d85\u3048\u305f\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u3092\u6bce\u65e54\u6642\u306bR2\u3068\u30c7\u30fc\u30bf\u30d9\u30fc\u30b9\u304b\u3089\u524a\u9664",
+  "name": "\u671f\u9650\u5207\u308c\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u524a\u9664"
+}

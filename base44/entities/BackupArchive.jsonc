@@ -1,0 +1,90 @@
+{
+  "name": "BackupArchive",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "success",
+        "failed"
+      ],
+      "default": "running",
+      "description": "\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u5b9f\u884c\u72b6\u614b"
+    },
+    "is_auto": {
+      "type": "boolean",
+      "default": false,
+      "description": "\u81ea\u52d5\u5b9f\u884c\u304b\u3069\u3046\u304b"
+    },
+    "r2_key": {
+      "type": "string",
+      "description": "R2\u30aa\u30d6\u30b8\u30a7\u30af\u30c8\u30ad\u30fc\uff08\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u30d5\u30a1\u30a4\u30eb\u540d\uff09",
+      "default": ""
+    },
+    "record_count": {
+      "type": "number",
+      "description": "\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u3057\u305f\u30ec\u30b3\u30fc\u30c9\u7dcf\u6570",
+      "default": 0
+    },
+    "file_count": {
+      "type": "number",
+      "description": "\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u3057\u305f\u30d5\u30a1\u30a4\u30eb\u6570",
+      "default": 0
+    },
+    "size_mb": {
+      "type": "number",
+      "description": "\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u30c7\u30fc\u30bf\u30b5\u30a4\u30ba(MB)",
+      "default": 0
+    },
+    "entity_counts": {
+      "type": "object",
+      "description": "\u30a8\u30f3\u30c6\u30a3\u30c6\u30a3\u5225\u30ec\u30b3\u30fc\u30c9\u6570 {Event: 5, Staff: 20, ...}",
+      "default": {}
+    },
+    "error_message": {
+      "type": "string",
+      "description": "\u30a8\u30e9\u30fc\u767a\u751f\u6642\u306e\u30e1\u30c3\u30bb\u30fc\u30b8",
+      "default": ""
+    },
+    "created_at_jst": {
+      "type": "string",
+      "description": "\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u4f5c\u6210\u65e5\u6642(JST YYYY-MM-DD HH:mm)"
+    },
+    "restored_at_jst": {
+      "type": "string",
+      "default": "",
+      "description": "\u6700\u7d42\u5fa9\u5143\u65e5\u6642(JST YYYY-MM-DD HH:mm)"
+    },
+    "restored_by": {
+      "type": "string",
+      "default": "",
+      "description": "\u6700\u7d42\u5fa9\u5143\u5b9f\u884c\u8005\u540d"
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

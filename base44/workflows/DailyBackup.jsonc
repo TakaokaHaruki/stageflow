@@ -1,0 +1,47 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 3 * * *",
+      "one_time_date": null,
+      "timezone": "Asia/Tokyo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "daily_backup",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_backup": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "createBackup",
+            "args": {
+              "auto": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u5b9f\u884c",
+            "description": "\u5168\u30c7\u30fc\u30bf\u3092R2\u3078\u6697\u53f7\u5316\u4fdd\u5b58"
+          }
+        }
+      }
+    ]
+  },
+  "description": "\u672c\u756a\u74b0\u5883\u306e\u5168\u30c7\u30fc\u30bf\u30d9\u30fc\u30b9\u3068\u30a2\u30c3\u30d7\u30ed\u30fc\u30c9\u6e08\u307f\u30d5\u30a1\u30a4\u30eb\u3092Cloudflare R2\u306b\u6bce\u65e53\u6642\u306b\u81ea\u52d5\u30d0\u30c3\u30af\u30a2\u30c3\u30d7",
+  "name": "\u6bce\u65e5\u30d0\u30c3\u30af\u30a2\u30c3\u30d7"
+}
