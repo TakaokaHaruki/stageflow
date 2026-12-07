@@ -34,7 +34,7 @@ export default async function(req) {
       file_uri,
       expires_in: 600,
     });
-    if (!signed_url) return Response.json({ status: 'error', message: 'Failed to sign audio URL' }, { status: 500 });
+    if (!signed_url) return Response.json({ status: 'error', message: 'Failed to sign audio URL' });
 
     // URLパラメータ方式でShazamAPIへ認識依頼
     const params = new URLSearchParams();
@@ -54,7 +54,7 @@ export default async function(req) {
     try {
       shazamData = JSON.parse(shazamText);
     } catch {
-      return Response.json({ status: 'error', message: `ShazamAPI returned invalid JSON (HTTP ${shazamRes.status})` }, { status: 502 });
+      return Response.json({ status: 'error', message: `ShazamAPI returned invalid JSON (HTTP ${shazamRes.status})` });
     }
 
     // 成功レスポンス: { status: "success", results: [...] }
@@ -88,6 +88,6 @@ export default async function(req) {
 
     return Response.json({ status: 'notfound' });
   } catch (error) {
-    return Response.json({ status: 'error', message: error.message || 'Recognition failed' }, { status: 500 });
+    return Response.json({ status: 'error', message: error.message || 'Recognition failed' });
   }
 }
