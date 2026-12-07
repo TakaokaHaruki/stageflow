@@ -32,16 +32,17 @@ export default function StaffFileViewer({ events, staffName, staffRoles, positio
 
   const fetchFiles = async (evts, sName, sRoles) => {
     if (!evts || evts.length === 0) return [];
+    const eventIds = evts.map((e) => e.id);
+    let allEventFiles = [];
+    try {
+      allEventFiles = await base44.entities.SharedFile.filter({ event_id: { $in: eventIds } });
+    } catch (_) { return []; }
     const allFiles = [];
-    for (const event of evts) {
-      try {
-        const eventFiles = await base44.entities.SharedFile.filter({ event_id: event.id }, "-created_date");
-        for (const f of eventFiles) {
-          if (isFileVisibleToStaff(f, sName, sRoles)) {
-            allFiles.push({ ...f, _eventName: event.name });
-          }
-        }
-      } catch (_) {}
+    for (const f of allEventFiles) {
+      if (isFileVisibleToStaff(f, sName, sRoles)) {
+        const event = evts.find((e) => e.id === f.event_id);
+        allFiles.push({ ...f, _eventName: event?.name || "" });
+      }
     }
     return allFiles;
   };

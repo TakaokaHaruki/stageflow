@@ -28,13 +28,12 @@ export default function AllPositionsModal({ open, onClose, events, staffName, ac
     if (!events || events.length === 0) return;
     setLoading(true);
     try {
-      const results = [];
-      for (const event of events) {
-        const positions = await base44.entities.Position.filter({ event_id: event.id });
-        for (const pos of positions) {
-          results.push({ ...pos, _eventName: event.name, _eventId: event.id });
-        }
-      }
+      const eventIds = events.map((e) => e.id);
+      const positions = await base44.entities.Position.filter({ event_id: { $in: eventIds } });
+      const results = positions.map((pos) => {
+        const event = events.find((e) => e.id === pos.event_id);
+        return { ...pos, _eventName: event?.name || "", _eventId: pos.event_id };
+      });
       results.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       setAllPositions(results);
     } catch (e) {

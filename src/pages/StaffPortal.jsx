@@ -173,13 +173,14 @@ export default function StaffPortal() {
       // Fetch emergency contacts for all active events
       const allContacts = [];
       let contactsFailed = false;
-      for (const event of activeEvents) {
-        try {
-          const contacts = await base44.entities.EmergencyContact.filter({ event_id: event.id });
-          for (const c of contacts) {
-            allContacts.push({ ...c, _eventName: event.name });
-          }
-        } catch (_) { contactsFailed = true; }
+      const eventIds = activeEvents.map((e) => e.id);
+      let allRawContacts = [];
+      try {
+        allRawContacts = await base44.entities.EmergencyContact.filter({ event_id: { $in: eventIds } });
+      } catch (_) { contactsFailed = true; }
+      for (const c of allRawContacts) {
+        const event = activeEvents.find((e) => e.id === c.event_id);
+        allContacts.push({ ...c, _eventName: event?.name || "" });
       }
       allContacts.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       setEmergencyContacts(allContacts);
@@ -381,13 +382,14 @@ export default function StaffPortal() {
       // Refresh emergency contacts
       const allContacts = [];
       let contactsFailed = false;
-      for (const event of activeEvents) {
-        try {
-          const contacts = await base44.entities.EmergencyContact.filter({ event_id: event.id });
-          for (const c of contacts) {
-            allContacts.push({ ...c, _eventName: event.name });
-          }
-        } catch (_) { contactsFailed = true; }
+      const eventIds = activeEvents.map((e) => e.id);
+      let allRawContacts = [];
+      try {
+        allRawContacts = await base44.entities.EmergencyContact.filter({ event_id: { $in: eventIds } });
+      } catch (_) { contactsFailed = true; }
+      for (const c of allRawContacts) {
+        const event = activeEvents.find((e) => e.id === c.event_id);
+        allContacts.push({ ...c, _eventName: event?.name || "" });
       }
       allContacts.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       setEmergencyContacts(allContacts);
