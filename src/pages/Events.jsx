@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useUserRole } from "@/hooks/useUserRole";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
@@ -16,6 +16,7 @@ import { LIVE_SYNC_INTERVAL } from "@/lib/liveSync";
 import { formatJaDate } from "@/lib/dateFormat";
 import { isPastEventLocked } from "@/lib/eventLock";
 import PageContainer from "@/components/PageContainer";
+import { usePaginatedList } from "@/hooks/usePaginatedList";
 
 function getTodayJST() {
   const now = new Date();
@@ -32,10 +33,11 @@ export default function Events() {
   const { canEdit, role, isAdmin } = useUserRole();
   const { limited, allowedIds, isLoading: limitLoading } = useEventViewLimit();
 
-  const { data: allEvents = [], isLoading, refetch } = useQuery({
-    queryKey: ["events"],
-    queryFn: () => base44.entities.Event.list("-created_date"),
-    refetchInterval: LIVE_SYNC_INTERVAL
+  const { items: allEvents, isLoading, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = usePaginatedList({
+    queryKey: ["events", "paged"],
+    queryFn: (opts) => base44.entities.Event.list(opts),
+    sort: "-created_date",
+    refetchInterval: LIVE_SYNC_INTERVAL,
   });
 
   const todayStr = getTodayJST();
@@ -84,15 +86,24 @@ export default function Events() {
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.functions.invoke('deleteEventCascade', { event_id: id }),
     onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ["events"] });
-      const previousEvents = queryClient.getQueryData(["events"]);
-      queryClient.setQueryData(["events"], (old = []) => old.filter((event) => event.id !== id));
+      await queryClient.cancelQueries({ queryKey: ["events", "paged"] });
+      const previousEvents = queryClient.getQueryData(["events", "paged"]);
+      queryClient.setQueryData(["events", "paged"], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: page.items.filter((event) => event.id !== id),
+          })),
+        };
+      });
       return { previousEvents };
     },
     onError: (_, __, context) => {
-      queryClient.setQueryData(["events"], context?.previousEvents);
+      queryClient.setQueryData(["events", "paged"], context?.previousEvents);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["events"] })
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["events", "paged"] })
   });
 
   const handleEdit = (e, event) => {
@@ -234,6 +245,15 @@ export default function Events() {
                   </div>
                 )}
               </div>
+            )}
+            {hasNextPage && (
+              <button
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+                className="w-full py-3 text-center text-sm text-primary hover:underline disabled:opacity-50"
+              >
+                {isFetchingNextPage ? "読み込み中..." : "もっと見る"}
+              </button>
             )}
           </div>
         }

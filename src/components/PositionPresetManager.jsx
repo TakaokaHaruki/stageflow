@@ -11,6 +11,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { loadEventById } from "@/lib/eventLoader";
 import { LIVE_SYNC_INTERVAL } from "@/lib/liveSync";
 import SectionHeader from "@/components/SectionHeader";
+import { usePaginatedList } from "@/hooks/usePaginatedList";
 
 function SlotPositionSelector({ slot, selectedIds, positionTypes, onChange }) {
   const style = TIME_SLOT_STYLES[slot];
@@ -226,7 +227,7 @@ export default function PositionPresetManager({ eventId, mode = "full" }) {
   const showApply = mode !== "global";
   const showCrud = mode !== "event-apply";
 
-  const { data: presets = [], isLoading } = useQuery({ queryKey: ["positionPresets"], queryFn: () => base44.entities.PositionPreset.list(), refetchInterval: LIVE_SYNC_INTERVAL });
+  const { items: presets, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = usePaginatedList({ queryKey: ["positionPresets", "paged"], queryFn: (opts) => base44.entities.PositionPreset.list(opts), sort: "-created_date", refetchInterval: LIVE_SYNC_INTERVAL });
   const { data: positionTypes = [] } = useQuery({ queryKey: ["positionTypes"], queryFn: () => base44.entities.PositionType.list(), refetchInterval: LIVE_SYNC_INTERVAL });
   const { data: event } = useQuery({ queryKey: ["event", eventId], queryFn: () => loadEventById(eventId), enabled: !!eventId, refetchInterval: LIVE_SYNC_INTERVAL });
 
@@ -292,6 +293,12 @@ export default function PositionPresetManager({ eventId, mode = "full" }) {
               onDelete={(id) => deleteMutation.mutate(id)} isAdmin={isAdmin} positionTypes={positionTypes}
               showApply={showApply} showCrud={showCrud} />
           ))}
+          {hasNextPage && (
+            <button onClick={() => fetchNextPage()} disabled={isFetchingNextPage}
+              className="w-full py-2 text-center text-xs text-primary hover:underline disabled:opacity-50">
+              {isFetchingNextPage ? "読み込み中..." : "もっと見る"}
+            </button>
+          )}
         </div>
       )}
     </div>

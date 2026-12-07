@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import SectionHeader from "@/components/SectionHeader";
+import { usePaginatedList } from "@/hooks/usePaginatedList";
 
 // プレビューも<img>経由で描画する（imgとして読み込まれたSVGはスクリプトを実行しないため安全）
 function svgDataUri(svg) {
@@ -175,14 +176,16 @@ export default function VenueManager() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [error, setError] = useState(null);
 
-  const { data: venues = [], isLoading } = useQuery({
-    queryKey: ["venues"],
-    queryFn: () => base44.entities.Venue.list(),
+  const { items: venues, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = usePaginatedList({
+    queryKey: ["venues", "paged"],
+    queryFn: (opts) => base44.entities.Venue.list(opts),
+    sort: "name",
   });
-  const { data: seatingMaps = [] } = useQuery({
-    queryKey: ["seating_maps"],
-    queryFn: () => base44.entities.SeatingMap.list(),
+  const { data: seatingMapsPage } = useQuery({
+    queryKey: ["seating_maps", "paged"],
+    queryFn: () => base44.entities.SeatingMap.list({ sort: "-created_date", limit: 100 }),
   });
+  const seatingMaps = seatingMapsPage?.items ?? [];
 
   const createMutation = useMutation({
     mutationFn: (name) => base44.functions.invoke("updateVenueRecord", { action: "create", data: { name } }),
@@ -231,6 +234,7 @@ export default function VenueManager() {
             <p className="text-sm text-muted-foreground">会場が登録されていません</p>
           </div>
         ) : (
+          <>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {venues.map((venue) => {
               const seatingMap = seatingMaps.find((map) => map.venue_id === venue.id);
@@ -257,6 +261,13 @@ export default function VenueManager() {
               );
             })}
           </div>
+          {hasNextPage && (
+            <button onClick={() => fetchNextPage()} disabled={isFetchingNextPage}
+              className="w-full py-2 text-center text-xs text-primary hover:underline disabled:opacity-50">
+              {isFetchingNextPage ? "読み込み中..." : "もっと見る"}
+            </button>
+          )}
+          </>
         )}
       </div>
 

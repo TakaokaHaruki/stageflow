@@ -44,8 +44,17 @@ export function useEventViewLimit() {
   const limited = config?.value_bool === true && !isAdmin;
 
   const { data: events = [], isLoading: eventsLoading } = useQuery({
-    queryKey: ["events"],
-    queryFn: () => base44.entities.Event.list("-created_date"),
+    queryKey: ["events", "all-for-limit"],
+    queryFn: async () => {
+      const all = [];
+      let cursor;
+      do {
+        const page = await base44.entities.Event.list({ sort: "-created_date", limit: 100, cursor });
+        all.push(...(page.items || []));
+        cursor = page.has_more ? page.next_cursor : undefined;
+      } while (cursor);
+      return all;
+    },
     enabled: limited,
   });
 

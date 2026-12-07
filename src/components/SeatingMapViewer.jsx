@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight, MapPin, UsersRound, ZoomIn, ZoomOut } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import SectionHeader from "@/components/SectionHeader";
+import { usePaginatedList } from "@/hooks/usePaginatedList";
 
 // SVGは<img>経由で描画する（imgとして読み込まれたSVGはスクリプトを実行しないため安全）
 function svgDataUri(svg) {
@@ -90,8 +91,9 @@ function SvgDisplay({ svgUrl }) {
 
 export default function SeatingMapViewer() {
   const [selectedVenueId, setSelectedVenueId] = useState(null);
-  const { data: venues = [], isLoading } = useQuery({ queryKey: ["venues"], queryFn: () => base44.entities.Venue.list() });
-  const { data: seatingMaps = [] } = useQuery({ queryKey: ["seating_maps"], queryFn: () => base44.entities.SeatingMap.list() });
+  const { items: venues, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = usePaginatedList({ queryKey: ["venues", "paged"], queryFn: (opts) => base44.entities.Venue.list(opts), sort: "name" });
+  const { data: seatingMapsPage } = useQuery({ queryKey: ["seating_maps", "paged"], queryFn: () => base44.entities.SeatingMap.list({ sort: "-created_date", limit: 100 }) });
+  const seatingMaps = seatingMapsPage?.items ?? [];
 
   useEffect(() => {
     if (!selectedVenueId && venues.length) setSelectedVenueId(venues[0].id);
@@ -131,6 +133,12 @@ export default function SeatingMapViewer() {
           <div className="pointer-events-none absolute bottom-1 right-0 top-0 flex w-10 items-center justify-end bg-gradient-to-l from-background via-background/80 to-transparent pr-1 sm:hidden">
             <ChevronRight className="h-5 w-5 text-muted-foreground" />
           </div>
+          {hasNextPage && (
+            <button onClick={() => fetchNextPage()} disabled={isFetchingNextPage}
+              className="mt-2 w-full py-2 text-center text-xs text-primary hover:underline disabled:opacity-50">
+              {isFetchingNextPage ? "読み込み中..." : "もっと見る"}
+            </button>
+          )}
         </div>
 
         <div className="min-w-0 space-y-2">

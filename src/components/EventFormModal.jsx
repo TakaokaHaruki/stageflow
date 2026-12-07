@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useOperationLog } from "@/hooks/useOperationLog";
 import { useUserRole } from "@/hooks/useUserRole";
@@ -13,6 +13,7 @@ import { motion } from "framer-motion";
 import { Switch } from "@/components/ui/switch";
 import TimeField from "@/components/TimeField";
 import SaveMethodHint from "@/components/SaveMethodHint";
+import { usePaginatedList } from "@/hooks/usePaginatedList";
 
 export default function EventFormModal({ event, onClose, onSaved }) {
   const queryClient = useQueryClient();
@@ -43,9 +44,10 @@ export default function EventFormModal({ event, onClose, onSaved }) {
       },
     }));
   };
-  const { data: venues = [] } = useQuery({
-    queryKey: ["venues"],
-    queryFn: () => base44.entities.Venue.list(),
+  const { items: venues } = usePaginatedList({
+    queryKey: ["venues", "paged"],
+    queryFn: (opts) => base44.entities.Venue.list(opts),
+    sort: "name",
   });
   const venueOptions = useMemo(() => venues.map((v) => ({ value: v.name, label: v.name })), [venues]);
 

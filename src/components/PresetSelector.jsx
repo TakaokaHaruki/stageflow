@@ -11,6 +11,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import SaveAsPresetModal from "@/components/SaveAsPresetModal";
 import { loadEventById } from "@/lib/eventLoader";
 import { LIVE_SYNC_INTERVAL } from "@/lib/liveSync";
+import { usePaginatedList } from "@/hooks/usePaginatedList";
 
 export default function PresetSelector({ eventId, compact = false, positions = [] }) {
   const [open, setOpen] = useState(false);
@@ -21,9 +22,10 @@ export default function PresetSelector({ eventId, compact = false, positions = [
   const { canEdit: isAdmin } = useUserRole();
   const { record } = useOperationLog(eventId);
 
-  const { data: presets = [] } = useQuery({
-    queryKey: ["positionPresets"],
-    queryFn: () => base44.entities.PositionPreset.list(),
+  const { items: presets, hasNextPage, fetchNextPage, isFetchingNextPage } = usePaginatedList({
+    queryKey: ["positionPresets", "paged"],
+    queryFn: (opts) => base44.entities.PositionPreset.list(opts),
+    sort: "-created_date",
     refetchInterval: LIVE_SYNC_INTERVAL,
   });
 
@@ -200,6 +202,7 @@ export default function PresetSelector({ eventId, compact = false, positions = [
               {presets.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-4">プリセットが登録されていません</p>
               ) : (
+                <>
                 <div className="divide-y divide-border max-h-[70vh] overflow-y-auto">
                   {presets.map((preset) => {
                     const isActive = event?.active_preset_id === preset.id;
@@ -261,6 +264,13 @@ export default function PresetSelector({ eventId, compact = false, positions = [
                     );
                   })}
                 </div>
+                {hasNextPage && (
+                  <button onClick={() => fetchNextPage()} disabled={isFetchingNextPage}
+                    className="w-full py-2 text-center text-xs text-primary hover:underline disabled:opacity-50">
+                    {isFetchingNextPage ? "読み込み中..." : "もっと見る"}
+                  </button>
+                )}
+                </>
               )}
             </div>
           </>
@@ -309,6 +319,7 @@ export default function PresetSelector({ eventId, compact = false, positions = [
           {presets.length === 0 ? (
             <p className="text-xs text-muted-foreground text-center py-4">プリセットが登録されていません</p>
           ) : (
+            <>
             <div className="divide-y divide-border">
               {presets.map((preset) => {
                 const isActive = event?.active_preset_id === preset.id;
@@ -339,6 +350,13 @@ export default function PresetSelector({ eventId, compact = false, positions = [
                 );
               })}
             </div>
+            {hasNextPage && (
+              <button onClick={() => fetchNextPage()} disabled={isFetchingNextPage}
+                className="w-full py-2 text-center text-xs text-primary hover:underline disabled:opacity-50">
+                {isFetchingNextPage ? "読み込み中..." : "もっと見る"}
+              </button>
+            )}
+            </>
           )}
         </div>
       )}

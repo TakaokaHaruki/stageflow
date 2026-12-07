@@ -32,8 +32,8 @@ export function usePdfExportData(eventId, event) {
     queryKey: ["venue-by-name", venueName],
     queryFn: async () => {
       if (!venueName) return null;
-      const results = await base44.entities.Venue.filter({ name: venueName });
-      return results[0] || null;
+      const page = await base44.entities.Venue.filter({ name: venueName }, { limit: 1 });
+      return page.items[0] || null;
     },
     enabled: !!venueName,
   });
@@ -42,8 +42,8 @@ export function usePdfExportData(eventId, event) {
     queryKey: ["seating-map-by-venue", venueId],
     queryFn: async () => {
       if (!venueId) return null;
-      const results = await base44.entities.SeatingMap.filter({ venue_id: venueId });
-      return results.find((m) => m.svg_url) || null;
+      const page = await base44.entities.SeatingMap.filter({ venue_id: venueId }, { limit: 100 });
+      return page.items.find((m) => m.svg_url) || null;
     },
     enabled: !!venueId,
   });
