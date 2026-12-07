@@ -12,7 +12,7 @@ import EventLockBanner from "@/components/EventLockBanner";
 
 const SUBTITLE = "イベント固有の説明文・資料の記載を未入力の場合は全イベント共通の情報が使用されます";
 
-function TwoColumnContent({ eventId, positionType, isAdmin }) {
+function TwoColumnContent({ eventId, positionType, isAdmin, override }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
       {/* 共通（全イベント） */}
@@ -32,7 +32,7 @@ function TwoColumnContent({ eventId, positionType, isAdmin }) {
           </span>
           <span className="text-[10px] text-muted-foreground">このイベント</span>
         </div>
-        <PositionTypeOverrideSection eventId={eventId} positionType={positionType} />
+        <PositionTypeOverrideSection eventId={eventId} positionType={positionType} override={override} />
       </div>
     </div>
   );
@@ -58,6 +58,10 @@ export default function PositionNotesEditor({ eventId, isLocked = false }) {
     refetchInterval: LIVE_SYNC_INTERVAL,
   });
   const overrideNames = new Set(overrides.map((o) => o.position_type_name));
+  const overrideByType = overrides.reduce((acc, o) => {
+    acc[o.position_type_name] = o;
+    return acc;
+  }, {});
 
   const useTabs = positionTypes.length <= 5;
   const selected = positionTypes[selectedIdx];
@@ -147,6 +151,7 @@ export default function PositionNotesEditor({ eventId, isLocked = false }) {
                 eventId={eventId}
                 positionType={selected}
                 isAdmin={isAdmin}
+                override={overrideByType[selected.name] || null}
               />
             </div>
           )}
@@ -185,6 +190,7 @@ export default function PositionNotesEditor({ eventId, isLocked = false }) {
                           eventId={eventId}
                           positionType={pt}
                           isAdmin={isAdmin}
+                          override={overrideByType[pt.name] || null}
                         />
                       </div>
                     </motion.div>

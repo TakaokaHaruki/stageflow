@@ -1,14 +1,13 @@
 import { useState, useRef, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Trash2, FileText, ExternalLink, Upload, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { LIVE_SYNC_INTERVAL } from "@/lib/liveSync";
 
-export default function PositionTypeOverrideSection({ eventId, positionType }) {
+export default function PositionTypeOverrideSection({ eventId, positionType, override }) {
   const [description, setDescription] = useState("");
   const [resources, setResources] = useState([]);
   const [urlLabel, setUrlLabel] = useState("");
@@ -18,17 +17,6 @@ export default function PositionTypeOverrideSection({ eventId, positionType }) {
   const descRef = useRef("");
   const resRef = useRef([]);
   const queryClient = useQueryClient();
-
-  const { data: override } = useQuery({
-    queryKey: ["positionTypeOverride", eventId, positionType.name],
-    queryFn: () =>
-      base44.entities.PositionTypeOverride.filter({
-        event_id: eventId,
-        position_type_name: positionType.name,
-      }),
-    select: (d) => d?.[0] || null,
-    refetchInterval: LIVE_SYNC_INTERVAL,
-  });
 
   useEffect(() => {
     const newDesc = override?.description || "";
@@ -57,7 +45,7 @@ export default function PositionTypeOverrideSection({ eventId, positionType }) {
           resources: newRes,
         });
       }
-      queryClient.invalidateQueries({ queryKey: ["positionTypeOverride", eventId, positionType.name] });
+      queryClient.invalidateQueries({ queryKey: ["positionTypeOverrides", eventId] });
       descRef.current = newDesc;
       resRef.current = newRes;
     } catch {
@@ -111,7 +99,7 @@ export default function PositionTypeOverrideSection({ eventId, positionType }) {
     if (!hasOverride) return;
     try {
       await base44.entities.PositionTypeOverride.delete(override.id);
-      queryClient.invalidateQueries({ queryKey: ["positionTypeOverride", eventId, positionType.name] });
+      queryClient.invalidateQueries({ queryKey: ["positionTypeOverrides", eventId] });
       setDescription("");
       setResources([]);
       descRef.current = "";
