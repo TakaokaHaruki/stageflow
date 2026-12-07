@@ -27,13 +27,25 @@ export function usePdfExportData(eventId, event) {
   });
 
   // 会場・客席配置図
-  const { data: venues = [], isLoading: venuesLoading } = useQuery({
-    queryKey: ["venues"],
-    queryFn: () => base44.entities.Venue.list(),
+  const venueName = (event?.venue || "").trim();
+  const { data: venue = null, isLoading: venuesLoading } = useQuery({
+    queryKey: ["venue-by-name", venueName],
+    queryFn: async () => {
+      if (!venueName) return null;
+      const results = await base44.entities.Venue.filter({ name: venueName });
+      return results[0] || null;
+    },
+    enabled: !!venueName,
   });
-  const { data: seatingMaps = [] } = useQuery({
-    queryKey: ["seating_maps"],
-    queryFn: () => base44.entities.SeatingMap.list(),
+  const venueId = venue?.id || "";
+  const { data: seatingMap = null } = useQuery({
+    queryKey: ["seating-map-by-venue", venueId],
+    queryFn: async () => {
+      if (!venueId) return null;
+      const results = await base44.entities.SeatingMap.filter({ venue_id: venueId });
+      return results.find((m) => m.svg_url) || null;
+    },
+    enabled: !!venueId,
   });
 
   // ポジション一覧（配置マップPDFのスタッフ重ね描画用）
@@ -56,32 +68,19 @@ export function usePdfExportData(eventId, event) {
     enabled: !!eventId,
   });
 
-  const venue = useMemo(() => {
-    const name = (event?.venue || "").trim();
-    if (!name) return null;
-    return venues.find((v) => v.name === name) || null;
-  }, [event, venues]);
-
-  const venueId = venue?.id || "";
   const { pins = [], isLoading: pinsLoading } = usePositionMapPins(venueId);
 
   const mapImageSource = useMemo(() => {
-    if (venueId) {
-      const sm = seatingMaps.find((m) => m.venue_id === venueId && m.svg_url);
-      if (sm?.svg_url) return { type: "svg", url: sm.svg_url };
-    }
+    if (seatingMap?.svg_url) return { type: "svg", url: seatingMap.svg_url };
     if (event?.map_image_url) return { type: "image", url: event.map_image_url };
     return null;
-  }, [venueId, seatingMaps, event]);
+  }, [seatingMap, event]);
 
   // 客席配置図PDF用：会場に登録された客席配置図のみ（イベント地図画像は含めない）
   const seatingMapSource = useMemo(() => {
-    if (venueId) {
-      const sm = seatingMaps.find((m) => m.venue_id === venueId && m.svg_url);
-      if (sm?.svg_url) return { type: "svg", url: sm.svg_url };
-    }
+    if (seatingMap?.svg_url) return { type: "svg", url: seatingMap.svg_url };
     return null;
-  }, [venueId, seatingMaps]);
+  }, [seatingMap]);
 
   const [mapSrc, setMapSrc] = useState("");
   useEffect(() => {

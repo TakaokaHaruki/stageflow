@@ -365,8 +365,7 @@ Deno.serve(async (req) => {
       if (lockResp) return lockResp;
 
       const groupKey = [...new Set(group)].sort((a, b) => a - b);
-      const allPositions = await base44.asServiceRole.entities.Position.filter({ event_id: eventId });
-      const slotPositions = allPositions.filter((p) => (p.time_slot || '開場中') === timeSlot);
+      const slotPositions = await base44.asServiceRole.entities.Position.filter({ event_id: eventId, time_slot: timeSlot });
       const partsOf = (p) => (Array.isArray(p.parts) && p.parts.length ? p.parts : [1]);
 
       if (syncMode === 'sync') {

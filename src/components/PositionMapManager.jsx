@@ -40,13 +40,25 @@ export default function PositionMapManager({ eventId, isLocked = false }) {
     queryFn: () => loadEventById(eventId),
   });
 
-  const { data: venues = [] } = useQuery({
-    queryKey: ["venues"],
-    queryFn: () => base44.entities.Venue.list(),
+  const venueName = (event?.venue || "").trim();
+  const { data: venue = null } = useQuery({
+    queryKey: ["venue-by-name", venueName],
+    queryFn: async () => {
+      if (!venueName) return null;
+      const results = await base44.entities.Venue.filter({ name: venueName });
+      return results[0] || null;
+    },
+    enabled: !!venueName,
   });
-  const { data: seatingMaps = [] } = useQuery({
-    queryKey: ["seating_maps"],
-    queryFn: () => base44.entities.SeatingMap.list(),
+  const venueId = venue?.id || "";
+  const { data: seatingMap = null } = useQuery({
+    queryKey: ["seating-map-by-venue", venueId],
+    queryFn: async () => {
+      if (!venueId) return null;
+      const results = await base44.entities.SeatingMap.filter({ venue_id: venueId });
+      return results.find((m) => m.svg_url) || null;
+    },
+    enabled: !!venueId,
   });
 
   const { data: rawPositions = [] } = useQuery({
@@ -57,13 +69,6 @@ export default function PositionMapManager({ eventId, isLocked = false }) {
     },
   });
 
-  const venue = useMemo(() => {
-    const name = (event?.venue || "").trim();
-    if (!name) return null;
-    return venues.find((v) => v.name === name) || null;
-  }, [event, venues]);
-
-  const venueId = venue?.id || "";
   const { pins, upsertMutation, deleteMutation } = usePositionMapPins(venueId);
 
   const pinByPosition = useMemo(() => {
@@ -74,13 +79,10 @@ export default function PositionMapManager({ eventId, isLocked = false }) {
 
   // 会場マップの画像ソースを決定（会場の客席配置図を優先、なければイベント地図画像）
   const mapImageSource = useMemo(() => {
-    if (venueId) {
-      const sm = seatingMaps.find((m) => m.venue_id === venueId && m.svg_url);
-      if (sm?.svg_url) return { type: "svg", url: sm.svg_url };
-    }
+    if (seatingMap?.svg_url) return { type: "svg", url: seatingMap.svg_url };
     if (event?.map_image_url) return { type: "image", url: event.map_image_url };
     return null;
-  }, [venueId, seatingMaps, event]);
+  }, [seatingMap, event]);
 
   // SVGの場合はfetchしてdata URI化（html2canvasでの確実な描画とCORS回避）
   useEffect(() => {

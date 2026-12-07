@@ -287,8 +287,17 @@ export default function SharedFileManager({ eventId, showAll = false, isLocked =
   const roleNames = allRoles.map((r) => r.name);
 
   const { data: files = [], isLoading } = useQuery({
-    queryKey: ["sharedFiles", eventId],
-    queryFn: () => base44.entities.SharedFile.filter({ event_id: eventId }, "-created_date"),
+    queryKey: ["sharedFiles", eventId, searchQuery],
+    queryFn: () => {
+      const query = { event_id: eventId };
+      if (searchQuery.trim()) {
+        query.$or = [
+          { title: { $regex: searchQuery } },
+          { file_name: { $regex: searchQuery } },
+        ];
+      }
+      return base44.entities.SharedFile.filter(query, "-created_date");
+    },
     refetchInterval: LIVE_SYNC_INTERVAL,
   });
 
@@ -313,14 +322,7 @@ export default function SharedFileManager({ eventId, showAll = false, isLocked =
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["sharedFiles", eventId] }),
   });
 
-  const filteredFiles = files.filter((f) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      (f.title || "").toLowerCase().includes(q) ||
-      (f.file_name || "").toLowerCase().includes(q)
-    );
-  });
+  const filteredFiles = files;
 
   return (
     <div className="space-y-4">

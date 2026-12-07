@@ -57,17 +57,19 @@ Deno.serve(async (req) => {
         const newName = data.name;
         if (oldName && oldName !== newName) {
           try {
-            const positions = await base44.asServiceRole.entities.Position.filter({ event_id: oldEventId });
+            const positions = await base44.asServiceRole.entities.Position.filter({
+              event_id: oldEventId,
+              $or: [
+                { staff_names: oldName },
+                { staff_names_kamite: oldName },
+                { staff_names_shimote: oldName },
+                { chief_name: oldName },
+                { chief_names: oldName },
+                { added_by: oldName },
+              ],
+            });
             await base44.asServiceRole.entities.Position.bulkUpdate(
               positions
-                .filter((p) =>
-                  (p.staff_names || []).includes(oldName) ||
-                  (p.staff_names_kamite || []).includes(oldName) ||
-                  (p.staff_names_shimote || []).includes(oldName) ||
-                  p.chief_name === oldName ||
-                  (p.chief_names || []).includes(oldName) ||
-                  p.added_by === oldName
-                )
                 .map((p) => {
                   const update = {
                     id: p.id,

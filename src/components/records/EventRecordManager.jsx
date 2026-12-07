@@ -26,9 +26,20 @@ export default function EventRecordManager({ eventId, eventName = "", eventDate 
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
+  const { data: totalCount = 0 } = useQuery({
+    queryKey: ["eventRecords", eventId, "count"],
+    queryFn: () => base44.entities.EventRecord.count({ event_id: eventId }),
+    refetchInterval: LIVE_SYNC_INTERVAL,
+  });
   const { data: records = [], isLoading } = useQuery({
-    queryKey: ["eventRecords", eventId],
-    queryFn: () => base44.entities.EventRecord.filter({ event_id: eventId }, "-created_date"),
+    queryKey: ["eventRecords", eventId, filter],
+    queryFn: () => {
+      const query = { event_id: eventId };
+      if (filter !== "すべて") {
+        query.category = filter;
+      }
+      return base44.entities.EventRecord.filter(query, "-created_date");
+    },
     refetchInterval: LIVE_SYNC_INTERVAL,
   });
 
@@ -67,7 +78,7 @@ export default function EventRecordManager({ eventId, eventName = "", eventDate 
   });
 
   const canModify = (record) => !isLocked && (isAdmin || (!!user?.id && record.created_by_id === user.id));
-  const visible = records.filter((r) => filter === "すべて" || (r.category || "その他") === filter);
+  const visible = records;
   const filterItems = [
     { id: "すべて", label: "すべて", icon: Layers },
     ...RECORD_CATEGORIES.map(({ name, icon }) => ({ id: name, label: name, icon })),
@@ -75,7 +86,7 @@ export default function EventRecordManager({ eventId, eventName = "", eventDate 
 
   return (
     <div className="space-y-3">
-      <SectionHeader icon={Camera} title="イベント記録" description={`${records.length}件`} />
+      <SectionHeader icon={Camera} title="イベント記録" description={`${totalCount}件`} />
 
       {isLocked && <div className="mb-2"><EventLockBanner /></div>}
 
