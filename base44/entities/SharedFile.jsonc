@@ -55,8 +55,21 @@
     "file_url"
   ],
   "rls": {
-    "create": true,
-    "read": true,
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "chief"
+          }
+        }
+      ]
+    },
+    "read": null,
     "update": {
       "created_by_id": "{{user.id}}"
     },
