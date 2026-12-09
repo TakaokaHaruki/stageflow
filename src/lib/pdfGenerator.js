@@ -153,6 +153,7 @@ const SLOT_COLORS = {
   '開場中': { tintBg: [254, 249, 230], headerBg: [253, 230, 138], headerText: [69, 26, 3],   border: [245, 158, 11], divider: [253, 224, 168] },
   '開演中': { tintBg: [237, 244, 254], headerBg: [191, 219, 254], headerText: [23, 37, 84],  border: [59, 130, 246], divider: [191, 219, 254] },
   '終演後': { tintBg: [238, 242, 247], headerBg: [203, 213, 225], headerText: [15, 23, 42],  border: [100, 116, 139], divider: [203, 213, 225] },
+  '通し':   { tintBg: [236, 253, 245], headerBg: [167, 243, 208], headerText: [6, 78, 59],   border: [16, 185, 129], divider: [167, 243, 208] },
 };
 
 // モノクロ（2値）専用スロット色: 全列同じ黒ヘッダー・白背景・黒枠線
@@ -160,6 +161,7 @@ const MONO_SLOT_COLORS = {
   '開場中': { tintBg: [255, 255, 255], headerBg: [0, 0, 0], headerText: [255, 255, 255], border: [0, 0, 0], divider: [0, 0, 0] },
   '開演中': { tintBg: [255, 255, 255], headerBg: [0, 0, 0], headerText: [255, 255, 255], border: [0, 0, 0], divider: [0, 0, 0] },
   '終演後': { tintBg: [255, 255, 255], headerBg: [0, 0, 0], headerText: [255, 255, 255], border: [0, 0, 0], divider: [0, 0, 0] },
+  '通し':   { tintBg: [255, 255, 255], headerBg: [0, 0, 0], headerText: [255, 255, 255], border: [0, 0, 0], divider: [0, 0, 0] },
 };
 
 function getSlotColor(slot, monochrome) {
@@ -734,7 +736,10 @@ function drawColumnHeaderAt(doc, slot, x, colW, slotPositions, staff, event, sta
 }
 
 function drawColumns(doc, positions, staff, event, contentStartY, monochrome = false) {
-  const colW = getColWidth();
+  // 通しモード（continuous_mode）は時間帯区分なし・全ポジションを1列フル幅で表示
+  const isContinuous = Boolean(event?.continuous_mode);
+  const slots = isContinuous ? ['通し'] : TIME_SLOTS;
+  const colW = isContinuous ? (PAGE_W - 2 * MARGIN) : getColWidth();
   const colStartY = contentStartY ?? (MARGIN + TITLE_H);
   const pageBottom = PAGE_H - MARGIN;
 
@@ -743,7 +748,7 @@ function drawColumns(doc, positions, staff, event, contentStartY, monochrome = f
 
   const sortedPositions = [...positions].sort(compareByOrder);
   const grouped = {};
-  TIME_SLOTS.forEach(slot => { grouped[slot] = []; });
+  slots.forEach(slot => { grouped[slot] = []; });
   sortedPositions.forEach(pos => {
     const slot = normalizeSlot(pos.time_slot);
     if (!grouped[slot]) grouped[slot] = [];
@@ -755,7 +760,7 @@ function drawColumns(doc, positions, staff, event, contentStartY, monochrome = f
 
   // 各スロットのポジションを「ページ×リスト」に分割
   const slotPages = {}; // slotPages[slot] = [[pos, ...], [pos, ...], ...]
-  TIME_SLOTS.forEach(slot => {
+  slots.forEach(slot => {
     const slotPositions = grouped[slot] || [];
     const pages = [];
     let currentPageCards = [];
@@ -777,15 +782,15 @@ function drawColumns(doc, positions, staff, event, contentStartY, monochrome = f
     slotPages[slot] = pages;
   });
 
-  const maxPages = Math.max(...TIME_SLOTS.map(slot => slotPages[slot].length));
+  const maxPages = Math.max(...slots.map(slot => slotPages[slot].length));
 
   let maxBottom = colStartY;
 
   for (let pageIdx = 0; pageIdx < maxPages; pageIdx++) {
     if (pageIdx > 0) doc.addPage();
 
-    TIME_SLOTS.forEach((slot, colIdx) => {
-      const x = getColX(colIdx);
+    slots.forEach((slot, colIdx) => {
+      const x = isContinuous ? MARGIN : getColX(colIdx);
       const slotColor = getSlotColor(slot, monochrome);
       const slotPositions = grouped[slot] || [];
       const pageCards = slotPages[slot][pageIdx] || [];
@@ -872,30 +877,32 @@ function drawUnassigned(doc, positions, staff, startY) {
   });
 }
 
-function drawTimelineTable(doc, positions, staff) {
+function drawTimelineTable(doc, positions, staff, event) {
+  const isContinuous = Boolean(event?.continuous_mode);
+  const tlSlots = isContinuous ? ['通し'] : TIME_SLOTS;
   const sortedStaff = [...staff].sort(compareByOrder);
   const sortedPositions = [...positions].sort(compareByOrder);
   const timeline = {};
-  sortedStaff.forEach(s => { timeline[s.name] = { '開場中': [], '開演中': [], '終演後': [] }; });
+  sortedStaff.forEach(s => { timeline[s.name] = {}; tlSlots.forEach(slot => { timeline[s.name][slot] = []; }); });
   sortedPositions.forEach(pos => {
     const slot = normalizeSlot(pos.time_slot);
     const names = pos.split_by_side
       ? [...new Set([...(pos.staff_names_kamite || []), ...(pos.staff_names_shimote || [])])]
       : (pos.staff_names || []);
     names.forEach(name => {
-      if (!timeline[name]) timeline[name] = { '開場中': [], '開演中': [], '終演後': [] };
+      if (!timeline[name]) { timeline[name] = {}; tlSlots.forEach(slot => { timeline[name][slot] = []; }); }
       if (timeline[name][slot]) timeline[name][slot].push(pos.name);
     });
   });
 
-  const colW = (PAGE_W - 2 * MARGIN) / 4;
+  const colW = (PAGE_W - 2 * MARGIN) / (tlSlots.length + 1);
   const rowH = 8;
   let y = MARGIN + 5;
 
   doc.setFillColor(202, 202, 202);
   doc.rect(MARGIN, y, PAGE_W - 2 * MARGIN, rowH, 'F');
   doc.setFontSize(10); doc.setFont('NotoSansJP', 'normal'); doc.setTextColor(0, 0, 0);
-  ['スタッフ名', '開場中', '開演中', '終演後'].forEach((label, i) => {
+  ['スタッフ名', ...tlSlots].forEach((label, i) => {
     doc.text(label, MARGIN + i * colW + colW / 2, y + 5.5, { align: 'center' });
   });
   doc.setDrawColor(187, 187, 187); doc.setLineWidth(0.3);
@@ -920,7 +927,7 @@ function drawTimelineTable(doc, positions, staff) {
       doc.setFontSize(9);
       doc.setTextColor(0, 0, 0);
     }
-    TIME_SLOTS.forEach((slot, i) => {
+    tlSlots.forEach((slot, i) => {
       const cellX = MARGIN + (i + 1) * colW;
       const posNames = slots[slot] || [];
       if (posNames.length > 0) {
@@ -931,7 +938,7 @@ function drawTimelineTable(doc, positions, staff) {
     });
     doc.setDrawColor(187, 187, 187); doc.setLineWidth(0.2);
     doc.rect(MARGIN, y, PAGE_W - 2 * MARGIN, rowH, 'S');
-    for (let i = 1; i < 4; i++) doc.line(MARGIN + i * colW, y, MARGIN + i * colW, y + rowH);
+    for (let i = 1; i <= tlSlots.length; i++) doc.line(MARGIN + i * colW, y, MARGIN + i * colW, y + rowH);
     y += rowH;
   });
 }
@@ -1248,7 +1255,7 @@ export async function generatePositionPDF(data, filename, { preview = false, mon
 
   if (data.type === 'timeline') {
     pdfMode = 'timeline';
-    drawTimelineTable(doc, data.positions || [], data.staff || []);
+    drawTimelineTable(doc, data.positions || [], data.staff || [], data.event || {});
   } else {
     pdfMode = 'position';
     const event = data.event || {};
