@@ -134,16 +134,21 @@ async function convertToWav(blob) {
   }
 }
 
-/** 録音した音声をWAVに変換してアップロードし、バックエンド関数で認識する */
+/** 録音した音声をWAVに変換し、base64エンコードしてバックエンド関数で認識する */
 async function recognizeClip(blob, provider) {
   const wavBlob = await convertToWav(blob);
   const isWav = wavBlob.type === "audio/wav";
-  const file = new File([wavBlob], isWav ? "clip.wav" : "clip.webm", {
-    type: isWav ? "audio/wav" : blob.type || "audio/webm",
-  });
-  const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+  const filename = isWav ? "clip.wav" : "clip.webm";
+  const audioBuffer = await wavBlob.arrayBuffer();
+  const bytes = new Uint8Array(audioBuffer);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  const audio_base64 = btoa(binary);
   const fnName = provider === "audd" ? "recognizeSongAudd" : "recognizeSong";
-  const res = await base44.functions.invoke(fnName, { file_uri });
+  const res = await base44.functions.invoke(fnName, { audio_base64, filename });
   return res.data;
 }
 

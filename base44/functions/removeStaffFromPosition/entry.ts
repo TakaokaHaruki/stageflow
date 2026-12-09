@@ -10,6 +10,26 @@ Deno.serve(async (req) => {
       return Response.json({ error: '必要なパラメータが不足しています' }, { status: 400 });
     }
 
+    // 認可: アプリログインユーザーは admin/chief ロールで許可、未認証は公開モードイベントのみ許可
+    let isAppAdmin = false;
+    try {
+      const me = await base44.auth.me();
+      if (me && (me.role === 'admin' || me.role === 'chief')) {
+        isAppAdmin = true;
+      }
+    } catch (_) { /* 未認証ポータルユーザー */ }
+
+    // イベント取得して公開モードか確認
+    const event = await base44.asServiceRole.entities.Event.get(eventId)
+      .catch((e: any) => (e.status === 404 ? null : Promise.reject(e)));
+    if (!event) {
+      return Response.json({ error: 'イベントが見つかりません' }, { status: 404 });
+    }
+    const isPublicMode = event.assignment_mode === 'public' || event.staff_management_mode === 'public';
+    if (!isAppAdmin && !isPublicMode) {
+      return Response.json({ error: 'この操作にはログインまたは公開モードのイベントが必要です' }, { status: 403 });
+    }
+
     // セクションチーフの存在確認（asServiceRole を使用 - ポータルの未ログインユーザー対応）
     const chiefStaff = (await base44.asServiceRole.entities.Staff.filter({ event_id: eventId, acast_id: chiefAcastId }))[0];
     if (!chiefStaff) {
@@ -26,7 +46,7 @@ Deno.serve(async (req) => {
     const positionChiefs = (position.chief_names && position.chief_names.length > 0)
       ? position.chief_names
       : (position.chief_name ? [position.chief_name] : []);
-    if (!positionChiefs.includes(chiefStaff.name)) {
+    if (!positionChiefs.includes(chiefStaff.name) && !isAppAdmin) {
       return Response.json({ error: 'このポジションの担当セクションチーフではありません' }, { status: 403 });
     }
 

@@ -9,11 +9,16 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'eventId is required' }, { status: 400 });
     }
 
-    // 認証不要の公開エンドポイント：イベント情報とスタッフ管理項目のみ返す
+    // 公開エンドポイント：イベントが公開モードの場合のみスタッフ管理項目を返す
     const event = await base44.asServiceRole.entities.Event.get(eventId)
       .catch((e: any) => (e.status === 404 ? null : Promise.reject(e)));
     if (!event) {
       return Response.json({ error: 'Event not found' }, { status: 404 });
+    }
+
+    // 認可: イベントが公開モード(staff_management_mode=public)の場合のみ許可
+    if (event.staff_management_mode !== 'public') {
+      return Response.json({ error: 'This event is not in public management mode' }, { status: 403 });
     }
 
     const staff = await base44.asServiceRole.entities.Staff.filter({ event_id: eventId });

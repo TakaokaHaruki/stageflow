@@ -24,6 +24,16 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'Field not allowed' }, { status: 400 });
     }
 
+    // 認可: イベントが公開モード(staff_management_mode=public)の場合のみ許可
+    const event = await base44.asServiceRole.entities.Event.get(eventId)
+      .catch((e: any) => (e.status === 404 ? null : Promise.reject(e)));
+    if (!event) {
+      return Response.json({ error: 'Event not found' }, { status: 404 });
+    }
+    if (event.staff_management_mode !== 'public') {
+      return Response.json({ error: 'This event is not in public management mode' }, { status: 403 });
+    }
+
     // スタッフが対象イベントに属しているか検証
     const staff = await base44.asServiceRole.entities.Staff.get(staffId)
       .catch((e: any) => (e.status === 404 ? null : Promise.reject(e)));
