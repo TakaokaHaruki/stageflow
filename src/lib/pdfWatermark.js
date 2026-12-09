@@ -63,21 +63,6 @@ async function loadLogo({ monochrome = false } = {}) {
 }
 
 const CREATOR_TEXT = "Supported by Takaoka";
-const FOOTER_TEXT = "機密・個人情報を含みます。取り扱い注意。発行: Crewly System By Takaoka";
-
-// 現在のページにフッター文言を描画（左下・小文字）
-function drawFooterOnPage(doc, pageW, pageH) {
-  const margin = 6;
-  const font = 6;
-  const bottomY = pageH - margin;
-  const textY = bottomY - 0.3 * (font * 0.3528);
-  try {
-    doc.setFont("NotoSansJP", "normal");
-    doc.setFontSize(font);
-    doc.setTextColor(120, 120, 120);
-    doc.text(FOOTER_TEXT, margin, textY);
-  } catch (e) { /* noop */ }
-}
 
 // 現在のページにウォーターマークを描画
 function drawWatermarkOnPage(doc, logo, pageW, pageH) {
@@ -130,7 +115,6 @@ export async function applyWatermarkToAllPages(doc, { monochrome = false } = {})
         doc.setPage(i);
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
-        drawFooterOnPage(doc, pageW, pageH);
         drawWatermarkOnPage(doc, logo, pageW, pageH);
       } catch (e) { /* 1ページ分の描画失敗は無視して次ページへ */ }
     }
